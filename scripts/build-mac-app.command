@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "================================================"
-echo "  阿蔡复古收音机 v2.5 · 一键构建独立 Mac App"
+echo "  宇宙电台旗舰店 v3.0 · 一键构建独立 Mac App"
 echo "================================================"
 
 if ! command -v node >/dev/null 2>&1; then
@@ -37,19 +37,20 @@ npm run build:electron
 echo "4/4 打包独立 macOS 应用（不依赖 Edge）..."
 npx electron-builder --mac --config electron-builder.yml
 
-APP_PATH="$(find release -maxdepth 3 -name "阿蔡复古收音机.app" -type d | head -n 1 || true)"
+APP_NAME="宇宙电台旗舰店.app"
+APP_PATH="$(find release -maxdepth 3 -name "$APP_NAME" -type d | head -n 1 || true)"
 if [ -n "$APP_PATH" ]; then
   echo ""
   echo "✅ 打包完成：$APP_PATH"
-  read -r -p "是否立即安装到 /Applications/阿蔡复古收音机.app 并启动？[Y/n] " ans
+  read -r -p "是否立即安装到 /Applications/$APP_NAME 并启动？[Y/n] " ans
   if [[ -z "$ans" || "$ans" =~ ^[Yy]$ ]]; then
-    pkill -f "阿蔡复古收音机.app" >/dev/null 2>&1 || true
-    rm -rf "/Applications/阿蔡复古收音机.app"
-    cp -R "$APP_PATH" "/Applications/阿蔡复古收音机.app"
-    echo "🚀 已安装到 /Applications/阿蔡复古收音机.app，正在打开..."
-    open "/Applications/阿蔡复古收音机.app"
+    pkill -f "$APP_NAME" >/dev/null 2>&1 || true
+    rm -rf "/Applications/$APP_NAME"
+    cp -R "$APP_PATH" "/Applications/$APP_NAME"
+    echo "🚀 已安装到 /Applications/$APP_NAME，正在打开..."
+    open "/Applications/$APP_NAME"
   fi
 else
-  echo "⚠️ 未在 release/ 找到 .app，请检查上面的构建日志。"
+  echo "⚠️ 未在 release/ 找到 $APP_NAME，请检查上面的构建日志。"
   exit 1
 fi

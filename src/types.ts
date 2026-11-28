@@ -135,7 +135,6 @@ export interface EqState {
   bands: Record<EqBandKey, number>; // 0..100 (50 = 0dB)
 }
 
-export type ThemeId = 'classic' | 'amber' | 'cobalt';
 export type VisMode = 'spectrum' | 'osc' | 'off';
 export type DirectoryMode = 'cn' | 'fav' | 'tags' | 'countries' | 'search' | 'featured';
 export type CnFilter = 'all' | 'music' | 'spoken';
@@ -148,7 +147,6 @@ export interface AudioUiPrefs {
   balance: number; // -100..100
   muted: boolean;
   eq: EqState;
-  theme: ThemeId;
   visMode: VisMode;
   visFall: number; // 40..200, spectrum fall speed（表现力）
   syncEnabled: boolean; // true = buffer-lag aligned, false = immediate

@@ -1,11 +1,10 @@
 import { audioEngine } from '../audio/engine';
-import type { PlaybackStatus, ThemeId, VisMode } from '../types';
+import type { PlaybackStatus, VisMode } from '../types';
 
 export interface PipStateSnapshot {
   status: PlaybackStatus;
   title: string;
   sub: string;
-  theme: ThemeId;
   visMode: VisMode;
 }
 
@@ -52,7 +51,7 @@ export class PipController {
     if (window.documentPictureInPicture) {
       try {
         const pipWin = await window.documentPictureInPicture.requestWindow({
-          width: 368,
+          width: 380,
           height: 92,
         });
         this.mountDocumentPip(pipWin);
@@ -69,41 +68,41 @@ export class PipController {
   private mountDocumentPip(pipWin: Window) {
     this.docPipWin = pipWin;
     const doc = pipWin.document;
-    doc.title = '80后怀旧网络收音机 · 曲目浮窗';
+    doc.title = '宇宙电台旗舰店 · 曲目浮窗';
     doc.body.style.cssText =
-      'margin:0;padding:0;background:#101014;color:#e4e4e8;font-family:"Microsoft YaHei","Segoe UI",sans-serif;overflow:hidden;user-select:none;';
+      'margin:0;padding:0;background:#060b18;color:#eef2f8;font-family:"Plus Jakarta Sans","PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden;user-select:none;';
 
     const wrap = doc.createElement('div');
     wrap.style.cssText =
-      'display:flex;align-items:center;gap:10px;height:100vh;padding:0 10px;background:#1e1e24;border:1px solid #3c3c44;box-sizing:border-box;';
+      'display:flex;align-items:center;gap:10px;height:100vh;padding:0 12px;background:linear-gradient(180deg,#1a2438 0%,#111828 100%);border:1px solid rgba(212,180,117,0.28);box-sizing:border-box;';
 
     const visCanvas = doc.createElement('canvas');
     visCanvas.width = 76;
     visCanvas.height = 16;
     visCanvas.style.cssText =
-      'width:84px;height:24px;background:#050608;border:1px solid #07070a;image-rendering:pixelated;flex:none;';
+      'width:84px;height:24px;background:#070c19;border:1px solid rgba(212,180,117,0.24);border-radius:4px;image-rendering:pixelated;flex:none;';
 
     const textCol = doc.createElement('div');
     textCol.style.cssText = 'flex:1;min-width:0;';
 
     const titleEl = doc.createElement('div');
     titleEl.style.cssText =
-      'font-size:14px;font-weight:600;color:#23d18b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      'font-size:14px;font-weight:600;color:#ffc46b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
 
     const subEl = doc.createElement('div');
     subEl.style.cssText =
-      'font-size:11px;color:#9a9aa4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;';
+      'font-size:11px;color:#8d9ab3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;';
 
     textCol.append(titleEl, subEl);
 
     const btnCol = doc.createElement('div');
-    btnCol.style.cssText = 'display:flex;gap:4px;flex:none;';
+    btnCol.style.cssText = 'display:flex;gap:5px;flex:none;';
 
     const mkBtn = (label: string, onClick: () => void) => {
       const b = doc.createElement('button');
       b.textContent = label;
       b.style.cssText =
-        'width:24px;height:24px;background:#2a2a32;color:#e4e4e8;border:1px solid #4a4a55;cursor:pointer;font-size:11px;padding:0;';
+        'width:26px;height:26px;border-radius:6px;background:#1f2a42;color:#eef2f8;border:1px solid rgba(212,180,117,0.28);cursor:pointer;font-size:11px;padding:0;';
       b.addEventListener('click', onClick);
       return b;
     };
@@ -123,12 +122,10 @@ export class PipController {
       titleEl.textContent = snap.title || '未在播放';
       subEl.textContent = snap.sub || '待机';
       playBtn.textContent = snap.status === 'PLAYING' ? '❚❚' : '▶';
-      const accent =
-        snap.theme === 'amber' ? '#fbbf24' : snap.theme === 'cobalt' ? '#7dd3fc' : '#23d18b';
-      titleEl.style.color = accent;
+      titleEl.style.color = snap.status === 'PLAYING' ? '#2ee6b8' : '#ffc46b';
 
       if (visCtx) {
-        audioEngine.renderVisFrame(visCtx, snap.visMode, snap.theme);
+        audioEngine.renderVisFrame(visCtx, snap.visMode);
       }
       this.docPipRaf = pipWin.requestAnimationFrame(renderLoop);
     };
@@ -172,30 +169,28 @@ export class PipController {
       const drawFrame = () => {
         if (!this.fallbackCanvas || !this.callbacks) return;
         const snap = this.callbacks.getSnapshot();
-        const accent =
-          snap.theme === 'amber' ? '#fbbf24' : snap.theme === 'cobalt' ? '#7dd3fc' : '#23d18b';
 
-        ctx.fillStyle = '#18181e';
+        ctx.fillStyle = '#121a2b';
         ctx.fillRect(0, 0, 380, 96);
-        ctx.strokeStyle = '#3e3e48';
+        ctx.strokeStyle = 'rgba(212,180,117,0.45)';
         ctx.lineWidth = 2;
         ctx.strokeRect(1, 1, 378, 94);
 
         if (visCtx) {
-          audioEngine.renderVisFrame(visCtx, snap.visMode, snap.theme);
+          audioEngine.renderVisFrame(visCtx, snap.visMode);
           ctx.imageSmoothingEnabled = false;
-          ctx.fillStyle = '#050608';
+          ctx.fillStyle = '#070c19';
           ctx.fillRect(14, 24, 114, 48);
           ctx.drawImage(visBuf, 16, 26, 110, 44);
         }
 
-        ctx.fillStyle = accent;
-        ctx.font = '600 18px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = snap.status === 'PLAYING' ? '#2ee6b8' : '#ffc46b';
+        ctx.font = '600 18px "PingFang SC", "Microsoft YaHei", sans-serif';
         const title = snap.title.length > 16 ? snap.title.slice(0, 15) + '…' : snap.title;
         ctx.fillText(title || '未在播放', 142, 42);
 
-        ctx.fillStyle = '#a0a0aa';
-        ctx.font = '13px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = '#8d9ab3';
+        ctx.font = '13px "PingFang SC", "Microsoft YaHei", sans-serif';
         const sub = snap.sub.length > 22 ? snap.sub.slice(0, 21) + '…' : snap.sub;
         ctx.fillText(sub || '待机中', 142, 68);
 

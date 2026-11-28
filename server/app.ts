@@ -22,10 +22,12 @@ import {
   pipeSelfHealingStream,
   probeAlive,
   registerSseClient,
+  registerVisSseClient,
   resetNowForStation,
   setActiveAbort,
   shutdownStreams,
   unregisterSseClient,
+  unregisterVisSseClient,
 } from './icy.ts';
 import { fetchLyrics } from './lyrics.ts';
 import { getExtrasForUrl } from './extras.ts';
@@ -63,7 +65,7 @@ export async function startRadioServer(
   }
 
   const isProd = options.isProd ?? process.env.NODE_ENV === 'production';
-  const host = options.host ?? (isProd ? '127.0.0.1' : '0.0.0.0');
+  const host = options.host ?? '0.0.0.0';
   const requestedPort = options.port ?? Number(process.env.PORT || 3000);
   const distDir = options.distDir ?? path.resolve(process.cwd(), 'dist');
 
@@ -134,7 +136,7 @@ export async function startRadioServer(
 
   // ------------------------------------------------------------------ Health Check
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, app: 'winamp-global-radio', version: '2.5.0' });
+    res.json({ ok: true, app: 'cosmic-tube-radio', version: '3.0.0' });
   });
 
   // ------------------------------------------------------------------ Local directory (manual reclassify)
@@ -174,6 +176,33 @@ export async function startRadioServer(
       cleaned = true;
       clearInterval(heartbeat);
       unregisterSseClient(res);
+    };
+
+    res.on('close', cleanup);
+    res.on('error', cleanup);
+  });
+
+  app.get('/api/vis-events', (_req, res) => {
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
+
+    registerVisSseClient(res);
+    let cleaned = false;
+    const heartbeat = setInterval(() => {
+      try {
+        res.write(': ping\n\n');
+      } catch {
+        cleanup();
+      }
+    }, 20000);
+
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      clearInterval(heartbeat);
+      unregisterVisSseClient(res);
     };
 
     res.on('close', cleanup);
@@ -307,7 +336,7 @@ export async function startRadioServer(
   } else {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, allowedHosts: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);

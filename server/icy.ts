@@ -2,6 +2,7 @@ import http from 'node:http';
 import https from 'node:https';
 import type { IncomingMessage } from 'node:http';
 import type { Response } from 'express';
+import { StreamSpectrumSession, type VisFrame } from './spectrum.ts';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) WinampRadio/3.0';
 
@@ -34,6 +35,7 @@ const nowState: NowPlayingSnapshot = {
 };
 
 const sseClients = new Set<Response>();
+const visSseClients = new Set<Response>();
 
 export function shutdownStreams() {
   activeGen += 1;
@@ -54,6 +56,14 @@ export function shutdownStreams() {
     }
   }
   sseClients.clear();
+  for (const res of Array.from(visSseClients)) {
+    try {
+      res.end();
+    } catch {
+      // ignore
+    }
+  }
+  visSseClients.clear();
 }
 
 export function nextStreamGen(): number {
@@ -129,6 +139,26 @@ export function registerSseClient(res: Response) {
 
 export function unregisterSseClient(res: Response) {
   sseClients.delete(res);
+}
+
+export function registerVisSseClient(res: Response) {
+  visSseClients.add(res);
+}
+
+export function unregisterVisSseClient(res: Response) {
+  visSseClients.delete(res);
+}
+
+function broadcastVisFrame(frame: VisFrame) {
+  if (visSseClients.size === 0) return;
+  const payload = `data: ${JSON.stringify(frame)}\n\n`;
+  for (const res of visSseClients) {
+    try {
+      res.write(payload);
+    } catch {
+      visSseClients.delete(res);
+    }
+  }
 }
 
 function updateNow(patch: Partial<NowPlayingSnapshot>) {
@@ -531,6 +561,15 @@ export async function pipeSelfHealingStream(opts: {
     signal.addEventListener('abort', onAbort, { once: true });
   }
 
+  const streamStartedAt = Date.now();
+  let spectrumSession: StreamSpectrumSession | null = null;
+  const closeSpectrum = () => {
+    if (spectrumSession) {
+      spectrumSession.close();
+      spectrumSession = null;
+    }
+  };
+
   try {
     while (isAlive()) {
       if (!opened) {
@@ -565,6 +604,19 @@ export async function pipeSelfHealingStream(opts: {
       opened = null;
       activeUpstream = currentStream.res;
       armIdleTimer();
+
+      if (!spectrumSession && (visSseClients.size > 0 || Date.now() - streamStartedAt < 4000)) {
+        spectrumSession = new StreamSpectrumSession({
+          gen,
+          ctype: currentStream.ctype,
+          isAlive,
+          onFrame: (frame) => {
+            if (getActiveGen() === gen && isAlive()) {
+              broadcastVisFrame(frame);
+            }
+          },
+        });
+      }
 
       if (getActiveGen() === gen) {
         updateNow({
@@ -612,6 +664,25 @@ export async function pipeSelfHealingStream(opts: {
           pendingAudioChunks = [];
           demuxer.push(b);
           for (const outChunk of pendingAudioChunks) {
+            if (!spectrumSession && visSseClients.size > 0) {
+              spectrumSession = new StreamSpectrumSession({
+                gen,
+                ctype: currentStream.ctype,
+                isAlive,
+                onFrame: (frame) => {
+                  if (getActiveGen() === gen && isAlive()) {
+                    broadcastVisFrame(frame);
+                  }
+                },
+              });
+            }
+            if (spectrumSession) {
+              if (visSseClients.size === 0 && Date.now() - streamStartedAt > 4500) {
+                closeSpectrum();
+              } else {
+                spectrumSession.pushAudio(outChunk);
+              }
+            }
             const wrote = await writeWithBackpressure(clientRes, outChunk, isAlive);
             if (!wrote) {
               backpressureClosed = true;
@@ -645,6 +716,7 @@ export async function pipeSelfHealingStream(opts: {
         break;
       }
 
+      closeSpectrum();
       attempt += 1;
       if (attempt >= 3) {
         if (getActiveGen() === gen) {
@@ -669,6 +741,7 @@ export async function pipeSelfHealingStream(opts: {
     }
   } finally {
     if (signal) signal.removeEventListener('abort', onAbort);
+    closeSpectrum();
     cleanupUpstream();
     if (opened?.res) {
       try {

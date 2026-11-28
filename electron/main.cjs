@@ -227,7 +227,7 @@ async function createWindow() {
     minWidth: 380,
     minHeight: 540,
     show: false,
-    backgroundColor: '#0a0a0c',
+    backgroundColor: '#060b18',
     icon: iconPath || undefined,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 14 } : undefined,

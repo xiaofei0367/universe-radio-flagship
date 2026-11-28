@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Pause, PictureInPicture2, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import { audioEngine } from '../audio/engine';
-import type { PlaybackStatus, Station, ThemeId, VisMode } from '../types';
+import type { PlaybackStatus, Station, VisMode } from '../types';
 
 interface MiniWidgetProps {
   visible: boolean;
@@ -10,7 +10,6 @@ interface MiniWidgetProps {
   currentStation: Station | null;
   displayTitle: string;
   displaySub: string;
-  theme: ThemeId;
   visMode: VisMode;
   onPrev: () => void;
   onNext: () => void;
@@ -26,7 +25,6 @@ export const MiniWidget: React.FC<MiniWidgetProps> = ({
   currentStation,
   displayTitle,
   displaySub,
-  theme,
   visMode,
   onPrev,
   onNext,
@@ -46,7 +44,7 @@ export const MiniWidget: React.FC<MiniWidgetProps> = ({
         const c = miniCanvasRef.current;
         if (c) {
           const ctx = c.getContext('2d');
-          if (ctx) audioEngine.renderVisFrame(ctx, visMode, theme);
+          if (ctx) audioEngine.renderVisFrame(ctx, visMode);
         }
       } catch {
         // keep rAF loop alive across transient frame errors
@@ -93,7 +91,7 @@ export const MiniWidget: React.FC<MiniWidgetProps> = ({
       document.removeEventListener('visibilitychange', onVisChange);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [visible, visMode, theme, status]);
+  }, [visible, visMode, status]);
 
   if (!visible) return null;
 
@@ -111,18 +109,20 @@ export const MiniWidget: React.FC<MiniWidgetProps> = ({
           : '待机 · 点主窗电台开始收听';
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 w-[368px] max-w-[calc(100vw-2rem)] wa-bevel bg-[var(--wa-bg-surface)] shadow-2xl">
-      <div className="wa-titlebar-grad h-5 px-2 flex items-center justify-between border-b border-[var(--wa-bevel-dark)]">
-        <span className="text-[10px] font-semibold tracking-wider text-[var(--wa-text-primary)]">
-          迷你曲目挂件
+    <div className="fixed bottom-4 right-4 z-50 w-[376px] max-w-[calc(100vw-2rem)] cr-chassis rounded-2xl p-3 shadow-[0_20px_50px_rgba(0,0,0,0.85)]">
+      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--cr-hairline)]">
+        <span className="font-display text-[11px] font-semibold tracking-wide text-[var(--cr-brass)]">
+          宇宙电台 · 迷你挂件
         </span>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenPip}
             title="弹出浏览器独立置顶画中画浮窗"
-            className={`text-[10px] px-1 flex items-center gap-1 ${
-              pipActive ? 'text-[var(--wa-accent)]' : 'text-[var(--wa-text-secondary)] hover:text-white'
+            className={`text-[11px] px-1.5 py-0.5 rounded-md flex items-center gap-1 transition-colors ${
+              pipActive
+                ? 'text-[var(--cr-teal)]'
+                : 'text-[var(--cr-text-secondary)] hover:text-white'
             }`}
           >
             <PictureInPicture2 className="w-3 h-3" />
@@ -132,15 +132,15 @@ export const MiniWidget: React.FC<MiniWidgetProps> = ({
             type="button"
             onClick={onCloseMini}
             title="收起迷你挂件"
-            className="text-[var(--wa-text-secondary)] hover:text-white p-0.5"
+            className="text-[var(--cr-text-secondary)] hover:text-white p-0.5 rounded-md"
           >
-            <X className="w-3 h-3" />
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      <div className="p-2.5 flex items-center gap-2.5">
-        <div className="wa-bevel-in bg-[#050608] p-0.5 shrink-0">
+      <div className="flex items-center gap-2.5">
+        <div className="cr-glass-well rounded-lg p-1 shrink-0">
           <canvas
             ref={miniCanvasRef}
             width={76}
@@ -151,10 +151,13 @@ export const MiniWidget: React.FC<MiniWidgetProps> = ({
         </div>
 
         <div className="flex-1 min-w-0">
-          <div className="text-[13px] font-medium text-[var(--wa-text-primary)] truncate" title={titleText}>
+          <div
+            className="text-[13px] font-medium text-[var(--cr-amber-bright)] truncate"
+            title={titleText}
+          >
             {titleText}
           </div>
-          <div className="text-[11px] text-[var(--wa-text-secondary)] truncate" title={subText}>
+          <div className="text-[11px] text-[var(--cr-text-secondary)] truncate" title={subText}>
             {subText}
           </div>
         </div>
@@ -164,7 +167,7 @@ export const MiniWidget: React.FC<MiniWidgetProps> = ({
             type="button"
             onClick={onPrev}
             title="上一台"
-            className="wa-btn-surface w-6 h-6 flex items-center justify-center hover:text-[var(--wa-accent)]"
+            className="cr-hw-btn rounded-md w-7 h-7 flex items-center justify-center text-[var(--cr-text-primary)] hover:text-[var(--cr-amber-bright)]"
           >
             <SkipBack className="w-3 h-3" />
           </button>
@@ -172,10 +175,10 @@ export const MiniWidget: React.FC<MiniWidgetProps> = ({
             type="button"
             onClick={onTogglePlayPause}
             title={status === 'PLAYING' ? '暂停' : '播放'}
-            className="wa-btn-surface w-6 h-6 flex items-center justify-center hover:text-[var(--wa-accent)]"
+            className="cr-hw-btn rounded-md w-7 h-7 flex items-center justify-center text-[var(--cr-text-primary)] hover:text-[var(--cr-amber-bright)]"
           >
             {status === 'PLAYING' ? (
-              <Pause className="w-3 h-3 text-[var(--wa-accent)]" />
+              <Pause className="w-3 h-3 text-[var(--cr-amber-bright)]" />
             ) : (
               <Play className="w-3 h-3" />
             )}
@@ -184,7 +187,7 @@ export const MiniWidget: React.FC<MiniWidgetProps> = ({
             type="button"
             onClick={onNext}
             title="下一台"
-            className="wa-btn-surface w-6 h-6 flex items-center justify-center hover:text-[var(--wa-accent)]"
+            className="cr-hw-btn rounded-md w-7 h-7 flex items-center justify-center text-[var(--cr-text-primary)] hover:text-[var(--cr-amber-bright)]"
           >
             <SkipForward className="w-3 h-3" />
           </button>

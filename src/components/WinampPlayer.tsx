@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -6,6 +6,7 @@ import {
   Play,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Square,
   Trash2,
   Volume2,
@@ -16,7 +17,6 @@ import type {
   EqState,
   PlaybackStatus,
   Station,
-  ThemeId,
   VisMode,
 } from '../types';
 import { audioEngine } from '../audio/engine';
@@ -33,7 +33,6 @@ interface WinampPlayerProps {
   balance: number;
   muted: boolean;
   eq: EqState;
-  theme: ThemeId;
   visMode: VisMode;
   visFall: number;
   onVisFallChange: (v: number) => void;
@@ -70,7 +69,6 @@ export const WinampPlayer: React.FC<WinampPlayerProps> = ({
   balance,
   muted,
   eq,
-  theme,
   visMode,
   visFall,
   onVisFallChange,
@@ -101,7 +99,17 @@ export const WinampPlayer: React.FC<WinampPlayerProps> = ({
   const marqueeTextRef = useRef<HTMLSpanElement | null>(null);
   const [overflowPx, setOverflowPx] = useState(0);
 
-  // 60fps zero-copy spectrum/oscilloscope rendering; automatically pauses when window is hidden
+  // Compute deterministic dial needle angle (-42deg to +42deg) from station URL
+  const dialNeedleDeg = useMemo(() => {
+    if (!currentStation?.url) return -28;
+    let hash = 0;
+    for (let i = 0; i < currentStation.url.length; i += 1) {
+      hash = (hash * 31 + currentStation.url.charCodeAt(i)) % 1000;
+    }
+    return -40 + (hash / 1000) * 80;
+  }, [currentStation?.url]);
+
+  // 60fps spectrum/oscilloscope rendering; pauses automatically when hidden
   useEffect(() => {
     let disposed = false;
     let raf = 0;
@@ -111,7 +119,7 @@ export const WinampPlayer: React.FC<WinampPlayerProps> = ({
         const c = visCanvasRef.current;
         if (c) {
           const ctx = c.getContext('2d');
-          if (ctx) audioEngine.renderVisFrame(ctx, visMode, theme);
+          if (ctx) audioEngine.renderVisFrame(ctx, visMode);
         }
       } catch {
         // keep rAF loop alive across transient frame errors
@@ -158,9 +166,9 @@ export const WinampPlayer: React.FC<WinampPlayerProps> = ({
       document.removeEventListener('visibilitychange', onVisChange);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [visMode, theme, status]);
+  }, [visMode, status]);
 
-  // Draw EQ curve graph (113x19 authentic Winamp eqGraph canvas)
+  // Draw EQ curve graph in Aurora Teal & Brass
   useEffect(() => {
     const c = eqCanvasRef.current;
     if (!c || !eqOpen) return;
@@ -169,14 +177,12 @@ export const WinampPlayer: React.FC<WinampPlayerProps> = ({
 
     const W = c.width;
     const H = c.height;
-    ctx.fillStyle = '#07080b';
+    ctx.fillStyle = '#070c19';
     ctx.fillRect(0, 0, W, H);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillStyle = 'rgba(212, 180, 117, 0.22)';
     ctx.fillRect(0, Math.floor(H / 2), W, 1);
 
-    const accent =
-      theme === 'amber' ? '#f59e0b' : theme === 'cobalt' ? '#38bdf8' : '#23d18b';
     const pts = EQ_BANDS.map((b, idx) => {
       const val = eq.bands[b.key] ?? 50;
       const x = Math.round((idx / (EQ_BANDS.length - 1)) * (W - 6)) + 3;
@@ -184,8 +190,8 @@ export const WinampPlayer: React.FC<WinampPlayerProps> = ({
       return { x, y };
     });
 
-    ctx.strokeStyle = eq.on ? accent : '#5a5a66';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = eq.on ? '#2ee6b8' : '#5b6782';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     pts.forEach((p, idx) => {
       if (idx === 0) ctx.moveTo(p.x, p.y);
@@ -194,9 +200,9 @@ export const WinampPlayer: React.FC<WinampPlayerProps> = ({
     ctx.stroke();
 
     const py = Math.round(((100 - eq.preamp) / 100) * (H - 4)) + 2;
-    ctx.fillStyle = eq.on ? '#e4e4e8' : '#5a5a66';
-    ctx.fillRect(1, py - 1, 2, 2);
-  }, [eq, eqOpen, theme]);
+    ctx.fillStyle = eq.on ? '#ff9f2e' : '#5b6782';
+    ctx.fillRect(1, py - 1, 3, 3);
+  }, [eq, eqOpen]);
 
   const marqueeLabel = displaySub ? `${displayTitle}  ·  ${displaySub}` : displayTitle;
   useEffect(() => {
@@ -234,161 +240,321 @@ export const WinampPlayer: React.FC<WinampPlayerProps> = ({
 
   const bitrateDisplay = currentStation?.bitrate ? `${currentStation.bitrate}` : '—';
   const sampleRateKHz = audioEngine.getSampleRateKHz();
+  const isPlaying = status === 'PLAYING';
+  const isWarm = isPlaying || status === 'CONNECTING' || status === 'RECONNECTING';
+
   const statusLabel =
     status === 'PLAYING'
-      ? '播放中'
+      ? '直播调谐中'
       : status === 'CONNECTING'
-        ? '缓冲中'
+        ? '载波缓冲'
         : status === 'RECONNECTING'
           ? '自愈重连'
           : status === 'ERROR'
-            ? '连接失败'
+            ? '信号中断'
             : status === 'PAUSED'
-              ? '已暂停'
-              : '待机';
+              ? '已静音暂停'
+              : '电子管待机';
 
   return (
-    <div className="flex flex-col gap-1 w-full lg:w-[356px] xl:w-[344px] 2xl:w-[356px] shrink-0 select-none">
+    <div className="flex flex-col gap-3 w-full lg:w-[368px] xl:w-[356px] 2xl:w-[372px] shrink-0 select-none">
       {/* ============================================================
-          MODULE 1: WINAMP MAIN PLAYER
+          MODULE 1: COSMIC VACUUM-TUBE TUNER DECK
          ============================================================ */}
-      <section className="wa-bevel bg-[var(--wa-bg-surface)] flex flex-col">
-        <div className="wa-titlebar-grad h-5 px-2 flex items-center justify-between border-b border-[var(--wa-bevel-dark)]">
-          <div className="flex items-center gap-1.5">
-            <span className="inline-block w-2 h-2 bg-[var(--wa-accent)]" aria-hidden="true" />
-            <span className="text-[10px] font-semibold tracking-wider text-[var(--wa-text-primary)]">
-              WINAMP · 经典主控
+      <section className="cr-chassis rounded-2xl p-3.5 flex flex-col gap-3">
+        {/* Top Hardware Header */}
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <div className="flex items-center gap-2">
+            {/* Miniature Vacuum Tube Filament Indicator */}
+            <span
+              aria-hidden="true"
+              className={`w-2.5 h-3.5 rounded-t-full rounded-b-[2px] border border-[var(--cr-brass-border-hi)] flex items-end justify-center p-[2px] bg-[#070b16] transition-all ${
+                isWarm ? 'cr-tube-active shadow-[0_0_10px_rgba(255,159,46,0.6)]' : ''
+              }`}
+            >
+              <span
+                className={`w-full h-1.5 rounded-t-full transition-colors ${
+                  isWarm ? 'bg-[var(--cr-amber)]' : 'bg-[#354059]'
+                }`}
+              />
             </span>
+            <h2 className="font-display text-[13px] font-semibold tracking-wide text-[var(--cr-text-primary)]">
+              电子管调谐主机
+            </h2>
           </div>
-          <span className="font-mono-tabular text-[10px] text-[var(--wa-text-secondary)]">
+
+          <span
+            className={`font-mono-tabular text-[11px] font-medium ${
+              status === 'PLAYING'
+                ? 'text-[var(--cr-teal)]'
+                : status === 'RECONNECTING' || status === 'CONNECTING'
+                  ? 'text-[var(--cr-amber)]'
+                  : status === 'ERROR'
+                    ? 'text-rose-400'
+                    : 'text-[var(--cr-text-secondary)]'
+            }`}
+          >
             {statusLabel}
           </span>
         </div>
 
-        <div className="p-2.5 flex flex-col gap-2">
-          <div className="grid grid-cols-[124px_1fr] gap-2">
-            <div className="wa-bevel-in bg-[var(--wa-bg-recess)] p-1.5 flex flex-col justify-between gap-1.5">
-              <div className="flex items-center justify-between px-0.5">
-                <span
-                  className="text-[10px] font-mono-tabular font-semibold"
-                  style={{
-                    color:
-                      status === 'PLAYING'
-                        ? 'var(--wa-accent)'
-                        : status === 'RECONNECTING'
-                          ? '#f59e0b'
-                          : status === 'ERROR'
-                            ? '#f87171'
-                            : 'var(--wa-text-secondary)',
-                  }}
-                >
-                  {status === 'PLAYING'
-                    ? '▶'
-                    : status === 'PAUSED'
-                      ? '❚❚'
-                      : status === 'RECONNECTING'
-                        ? '↻'
-                        : status === 'ERROR'
-                          ? '!'
-                          : '■'}
-                </span>
-                <span className="font-mono-tabular text-[17px] leading-none font-bold tracking-wider text-[var(--wa-lcd-text)]">
-                  {formatTime(elapsedSec)}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={onCycleVisMode}
-                title={`切换频谱模式（当前：${visMode === 'spectrum' ? '柱状频谱' : visMode === 'osc' ? '示波器' : '关闭'}，点击切换）`}
-                className="relative w-full block appearance-none p-0 border border-[#1a1a20] bg-[#050608] cursor-pointer focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--wa-accent)]"
-              >
-                <canvas
-                  ref={visCanvasRef}
-                  width={76}
-                  height={16}
-                  className="w-full h-[26px] block"
-                  style={{ imageRendering: 'pixelated' }}
+        {/* Arched Dial Glass Window */}
+        <div className="cr-glass-well rounded-xl p-3 flex flex-col gap-2.5 relative overflow-hidden">
+          {/* Subtle Arched Scale & Sweeping Brass Needle Backdrop */}
+          <svg
+            viewBox="0 0 280 54"
+            className="w-full h-11 block opacity-90 pointer-events-none select-none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="dialArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#2ee6b8" stopOpacity="0.5" />
+                <stop offset="50%" stopColor="#d4b475" stopOpacity="0.65" />
+                <stop offset="100%" stopColor="#ff9f2e" stopOpacity="0.55" />
+              </linearGradient>
+            </defs>
+            {/* Outer & Inner Brass Orbital Arcs */}
+            <path
+              d="M 24 50 A 118 92 0 0 1 256 50"
+              fill="none"
+              stroke="url(#dialArcGrad)"
+              strokeWidth="1.2"
+            />
+            <path
+              d="M 48 50 A 94 72 0 0 1 232 50"
+              fill="none"
+              stroke="rgba(212, 180, 117, 0.16)"
+              strokeWidth="1"
+              strokeDasharray="2 4"
+            />
+            {/* Frequency Tick Marks */}
+            {Array.from({ length: 13 }).map((_, idx) => {
+              const angleDeg = -54 + idx * 9;
+              const rad = ((angleDeg - 90) * Math.PI) / 180;
+              const cx = 140;
+              const cy = 96;
+              const r1 = 84;
+              const r2 = idx % 3 === 0 ? 91 : 88;
+              return (
+                <line
+                  key={idx}
+                  x1={cx + r1 * Math.cos(rad)}
+                  y1={cy + r1 * Math.sin(rad)}
+                  x2={cx + r2 * Math.cos(rad)}
+                  y2={cy + r2 * Math.sin(rad)}
+                  stroke={idx % 3 === 0 ? '#d4b475' : 'rgba(212,180,117,0.42)'}
+                  strokeWidth={idx % 3 === 0 ? '1.3' : '0.8'}
                 />
-                {visMode === 'off' && (
-                  <span className="absolute inset-0 flex items-center justify-center text-[10px] font-mono-tabular text-[var(--wa-text-secondary)] hover:text-[var(--wa-accent)] bg-black/55">
-                    频谱已关 · 点此开启
-                  </span>
-                )}
-              </button>
+              );
+            })}
+            {/* Sweeping Warm Amber Dial Needle */}
+            <g
+              style={{
+                transformOrigin: '140px 96px',
+                transform: `rotate(${dialNeedleDeg}deg)`,
+                transition: 'transform 650ms cubic-bezier(0.16, 1, 0.3, 1)',
+              }}
+            >
+              <line
+                x1="140"
+                y1="96"
+                x2="140"
+                y2="14"
+                stroke={isWarm ? '#ff9f2e' : '#8d9ab3'}
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </g>
+            {/* Center Saturn / Pivot Accent */}
+            <circle cx="140" cy="49" r="3" fill="#d4b475" opacity="0.85" />
+          </svg>
+
+          {/* Clock & Quality Readout Row inside Dial Glass */}
+          <div className="flex items-center justify-between gap-3 pt-0.5">
+            <div className="flex items-baseline gap-2">
+              <span
+                className="text-[11px] font-mono-tabular font-semibold"
+                style={{
+                  color:
+                    status === 'PLAYING'
+                      ? 'var(--cr-teal)'
+                      : isWarm
+                        ? 'var(--cr-amber)'
+                        : status === 'ERROR'
+                          ? '#f87171'
+                          : 'var(--cr-text-secondary)',
+                }}
+              >
+                {status === 'PLAYING'
+                  ? '▶'
+                  : status === 'PAUSED'
+                    ? '❚❚'
+                    : status === 'RECONNECTING'
+                      ? '↻'
+                      : status === 'ERROR'
+                        ? '!'
+                        : '■'}
+              </span>
+              <span className="font-mono-tabular text-[22px] leading-none font-bold tracking-wider text-[var(--cr-amber-bright)]">
+                {formatTime(elapsedSec)}
+              </span>
             </div>
 
-            <div className="flex flex-col justify-between gap-1.5 min-w-0">
-              <div
-                ref={marqueeBoxRef}
-                className="wa-bevel-in bg-[var(--wa-bg-recess)] px-2 py-1.5 overflow-hidden whitespace-nowrap"
-                title={marqueeLabel}
-              >
-                <span
-                  ref={marqueeTextRef}
-                  className={`inline-block text-[13px] font-medium text-[var(--wa-lcd-text)] ${
-                    overflowPx > 0 ? 'wa-marquee-active' : ''
-                  }`}
-                  style={
-                    overflowPx > 0
-                      ? ({ '--wa-marquee-dist': `-${overflowPx}px` } as React.CSSProperties)
-                      : undefined
-                  }
-                >
-                  {marqueeLabel || '准备就绪 · 双击右侧电台播放'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-1.5">
-                <div className="wa-bevel-in bg-[var(--wa-bg-recess)] px-1.5 py-0.5 flex items-center gap-1.5 font-mono-tabular text-[11px]">
-                  <span className="text-[var(--wa-lcd-text)] font-semibold">{bitrateDisplay}</span>
-                  <span className="text-[var(--wa-text-secondary)] text-[10px]">kbps</span>
-                  <span className="text-[#4a4a55]">·</span>
-                  <span className="text-[var(--wa-lcd-text)] font-semibold">{sampleRateKHz}</span>
-                  <span className="text-[var(--wa-text-secondary)] text-[10px]">kHz</span>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={onToggleEqOpen}
-                    className={`wa-btn-surface px-1.5 py-0.5 text-[10px] font-mono-tabular font-semibold ${
-                      eqOpen ? 'text-[var(--wa-accent)]' : 'text-[var(--wa-text-secondary)]'
-                    }`}
-                    title="显示 / 隐藏 10段均衡器"
-                  >
-                    EQ
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onTogglePlOpen}
-                    className={`wa-btn-surface px-1.5 py-0.5 text-[10px] font-mono-tabular font-semibold ${
-                      plOpen ? 'text-[var(--wa-accent)]' : 'text-[var(--wa-text-secondary)]'
-                    }`}
-                    title="显示 / 隐藏 播放列表"
-                  >
-                    PL
-                  </button>
-                </div>
-              </div>
+            <div className="font-mono-tabular text-[11px] text-[var(--cr-text-secondary)]">
+              <span className="text-[var(--cr-text-primary)] font-medium">{bitrateDisplay}</span> kbps
+              <span className="mx-1.5 text-[var(--cr-text-muted)]">·</span>
+              <span className="text-[var(--cr-text-primary)] font-medium">{sampleRateKHz}</span> kHz
             </div>
           </div>
 
+          {/* Dedicated Full-Width 19-Band Spectrum / Oscilloscope Analyzer */}
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between px-0.5">
+              <span className="text-[10px] font-medium tracking-wide text-[var(--cr-brass)]">
+                实时频谱仪
+              </span>
+              <button
+                type="button"
+                onClick={onCycleVisMode}
+                title="点击切换频谱显示模式（19柱频谱 / 示波器 / 关闭）"
+                className="text-[10px] font-mono-tabular text-[var(--cr-text-secondary)] hover:text-[var(--cr-teal)] transition-colors cursor-pointer"
+              >
+                {visMode === 'spectrum' ? '19柱频谱 · 切换' : visMode === 'osc' ? '示波器 · 切换' : '已关闭 · 开启'}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onCycleVisMode}
+              title={`切换频谱模式（当前：${visMode === 'spectrum' ? '19柱频谱' : visMode === 'osc' ? '示波器' : '已关闭'}，点击切换）`}
+              className="relative w-full block rounded-lg overflow-hidden border border-[var(--cr-brass-border)] bg-[#050914] p-1.5 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--cr-amber)]"
+            >
+              <canvas
+                ref={visCanvasRef}
+                width={76}
+                height={16}
+                className="w-full h-[46px] block"
+                style={{ imageRendering: 'pixelated' }}
+              />
+              {visMode === 'off' && (
+                <span className="absolute inset-0 flex items-center justify-center text-[11px] font-mono-tabular text-[var(--cr-text-secondary)] hover:text-[var(--cr-teal)] bg-[#050914]/90">
+                  频谱仪已关闭 · 点击开启
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* Marquee Track Display */}
+          <div
+            ref={marqueeBoxRef}
+            className="rounded-lg bg-[#040812] border border-white/[0.06] px-2.5 py-1.5 overflow-hidden whitespace-nowrap"
+            title={marqueeLabel}
+          >
+            <span
+              ref={marqueeTextRef}
+              className={`inline-block text-[13px] font-medium text-[var(--cr-amber-bright)] ${
+                overflowPx > 0 ? 'wa-marquee-active' : ''
+              }`}
+              style={
+                overflowPx > 0
+                  ? ({ '--wa-marquee-dist': `-${overflowPx}px` } as React.CSSProperties)
+                  : undefined
+              }
+            >
+              {marqueeLabel || '电子管已预热 · 双击右侧电台开始调频'}
+            </span>
+          </div>
+
           {statusNote && (
-            <div className="text-[11px] px-1.5 py-0.5 bg-[var(--wa-bg-recess)] wa-bevel-in text-amber-400 truncate font-mono-tabular">
+            <div className="text-[11px] px-2.5 py-1 rounded-md bg-[rgba(255,159,46,0.08)] border border-[rgba(255,159,46,0.25)] text-[var(--cr-amber-bright)] truncate font-mono-tabular">
               {statusNote}
             </div>
           )}
+        </div>
 
-          <div className="grid grid-cols-[1fr_92px] gap-2 items-center pt-0.5">
+        {/* Transport Deck & Module Toggles */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onPrev}
+              title="播放列表上一台"
+              className="cr-hw-btn w-8 h-8 rounded-lg flex items-center justify-center text-[var(--cr-text-primary)] hover:text-[var(--cr-amber-bright)]"
+            >
+              <SkipBack className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onTogglePlayPause}
+              title={isPlaying ? '暂停' : '播放'}
+              className={`w-10 h-8 rounded-lg flex items-center justify-center transition-all ${
+                isPlaying
+                  ? 'cr-hw-btn-amber text-[var(--cr-amber-bright)]'
+                  : 'cr-hw-btn text-[var(--cr-text-primary)] hover:text-[var(--cr-amber-bright)]'
+              }`}
+            >
+              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={onStop}
+              title="停止"
+              className="cr-hw-btn w-8 h-8 rounded-lg flex items-center justify-center text-[var(--cr-text-primary)] hover:text-rose-300"
+            >
+              <Square className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onNext}
+              title="播放列表下一台"
+              className="cr-hw-btn w-8 h-8 rounded-lg flex items-center justify-center text-[var(--cr-text-primary)] hover:text-[var(--cr-amber-bright)]"
+            >
+              <SkipForward className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onToggleEqOpen}
+              className={`cr-hw-btn px-2.5 h-8 rounded-lg text-[11px] font-medium whitespace-nowrap ${
+                eqOpen
+                  ? 'text-[var(--cr-teal)] border-[rgba(46,230,184,0.38)]'
+                  : 'text-[var(--cr-text-secondary)]'
+              }`}
+              title="展开 / 收起 10段均衡器"
+            >
+              均衡器
+            </button>
+            <button
+              type="button"
+              onClick={onTogglePlOpen}
+              className={`cr-hw-btn px-2.5 h-8 rounded-lg text-[11px] font-medium whitespace-nowrap ${
+                plOpen
+                  ? 'text-[var(--cr-amber-bright)] border-[var(--cr-brass-border-hi)]'
+                  : 'text-[var(--cr-text-secondary)]'
+              }`}
+              title="展开 / 收起 收藏播单"
+            >
+              播单 ({playlist.length})
+            </button>
+          </div>
+        </div>
+
+        {/* Precision Champagne-Brass Sliders */}
+        <div className="flex flex-col gap-2 pt-1 border-t border-[var(--cr-hairline)]">
+          <div className="grid grid-cols-[1fr_98px] gap-3 items-center">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onToggleMute}
                 title={muted ? '取消静音' : '静音'}
-                className="wa-btn-surface w-6 h-5 flex items-center justify-center text-[var(--wa-text-primary)] shrink-0"
+                className="cr-hw-btn w-7 h-6 rounded-md flex items-center justify-center text-[var(--cr-text-primary)] shrink-0"
               >
-                {muted || volume === 0 ? <VolumeX className="w-3.5 h-3.5 text-amber-400" /> : <Volume2 className="w-3.5 h-3.5" />}
+                {muted || volume === 0 ? (
+                  <VolumeX className="w-3.5 h-3.5 text-[var(--cr-amber)]" />
+                ) : (
+                  <Volume2 className="w-3.5 h-3.5 text-[var(--cr-brass)]" />
+                )}
               </button>
               <input
                 type="range"
@@ -397,15 +563,18 @@ export const WinampPlayer: React.FC<WinampPlayerProps> = ({
                 value={muted ? 0 : volume}
                 onChange={(e) => onVolumeChange(Number(e.target.value))}
                 aria-label="音量"
-                className="w-full h-1.5 accent-[var(--wa-accent)] cursor-pointer bg-[var(--wa-bg-recess)]"
+                className="cr-slider w-full"
               />
-              <span className="font-mono-tabular text-[11px] text-[var(--wa-text-secondary)] w-7 text-right shrink-0">
+              <span className="font-mono-tabular text-[11px] text-[var(--cr-text-secondary)] w-8 text-right shrink-0">
                 {muted ? '0%' : `${Math.round(volume)}%`}
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5" title={`声道平衡：${balance === 0 ? '居中' : balance < 0 ? `左 ${Math.abs(balance)}%` : `右 ${balance}%`}`}>
-              <span className="font-mono-tabular text-[10px] text-[var(--wa-text-secondary)]">BAL</span>
+            <div
+              className="flex items-center gap-1.5"
+              title={`声道平衡：${balance === 0 ? '居中' : balance < 0 ? `左 ${Math.abs(balance)}%` : `右 ${balance}%`}（双击居中）`}
+            >
+              <span className="font-mono-tabular text-[10px] text-[var(--cr-text-secondary)]">平衡</span>
               <input
                 type="range"
                 min={-100}
@@ -414,13 +583,16 @@ export const WinampPlayer: React.FC<WinampPlayerProps> = ({
                 onChange={(e) => onBalanceChange(Number(e.target.value))}
                 onDoubleClick={() => onBalanceChange(0)}
                 aria-label="声道平衡"
-                className="w-full h-1.5 accent-[var(--wa-accent)] cursor-pointer bg-[var(--wa-bg-recess)]"
+                className="cr-slider w-full"
               />
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-0.5" title="表现力：频谱下落速度，越往右砸得越快（双击回默认 0.17s）">
-            <span className="font-mono-tabular text-[10px] text-[var(--wa-text-secondary)] w-7 shrink-0">表现力</span>
+          <div
+            className="flex items-center gap-2"
+            title="频谱回落速度（双击恢复默认 0.17s）"
+          >
+            <span className="text-[11px] text-[var(--cr-text-secondary)] w-10 shrink-0">表现力</span>
             <input
               type="range"
               min={40}
@@ -430,280 +602,224 @@ export const WinampPlayer: React.FC<WinampPlayerProps> = ({
               onChange={(e) => onVisFallChange(Number(e.target.value))}
               onDoubleClick={() => onVisFallChange(90)}
               aria-label="表现力（频谱下落速度）"
-              className="w-full h-1.5 accent-[var(--wa-accent)] cursor-pointer bg-[var(--wa-bg-recess)]"
+              className="cr-slider w-full"
             />
-            <span className="font-mono-tabular text-[11px] text-[var(--wa-text-secondary)] w-10 text-right shrink-0">
+            <span className="font-mono-tabular text-[11px] text-[var(--cr-text-secondary)] w-10 text-right shrink-0">
               {(15 / visFall).toFixed(2)}s
             </span>
-          </div>
-
-          <div className="flex items-center justify-between pt-0.5">
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={onPrev}
-                title="播放列表上一台"
-                className="wa-btn-surface w-8 h-6 flex items-center justify-center hover:text-[var(--wa-accent)]"
-              >
-                <SkipBack className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={onTogglePlayPause}
-                title={status === 'PLAYING' ? '暂停' : '播放'}
-                className="wa-btn-surface w-9 h-6 flex items-center justify-center hover:text-[var(--wa-accent)]"
-              >
-                {status === 'PLAYING' ? (
-                  <Pause className="w-3.5 h-3.5 text-[var(--wa-accent)]" />
-                ) : (
-                  <Play className="w-3.5 h-3.5" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={onStop}
-                title="停止"
-                className="wa-btn-surface w-8 h-6 flex items-center justify-center hover:text-[var(--wa-accent)]"
-              >
-                <Square className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={onNext}
-                title="播放列表下一台"
-                className="wa-btn-surface w-8 h-6 flex items-center justify-center hover:text-[var(--wa-accent)]"
-              >
-                <SkipForward className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="font-mono-tabular text-[10px] text-[var(--wa-text-secondary)] truncate max-w-[165px]">
-              {currentStation ? currentStation.name : '未选择电台'}
-            </div>
           </div>
         </div>
       </section>
 
       {/* ============================================================
-          MODULE 2: 10-BAND GRAPHIC EQUALIZER
+          MODULE 2: 10-BAND STUDIO CONSOLE EQUALIZER
          ============================================================ */}
       {eqOpen && (
-        <section className="wa-bevel bg-[var(--wa-bg-surface)] flex flex-col">
-          <div className="wa-titlebar-grad h-5 px-2 flex items-center justify-between border-b border-[var(--wa-bevel-dark)]">
-            <span className="text-[10px] font-semibold tracking-wider text-[var(--wa-text-primary)]">
-              WINAMP EQUALIZER · 10段均衡器
-            </span>
-            <button
-              type="button"
-              onClick={onToggleEqOpen}
-              className="text-[10px] text-[var(--wa-text-secondary)] hover:text-white px-1"
-              title="收起均衡器"
-            >
-              —
-            </button>
-          </div>
-
-          <div className="p-2.5 flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onEqChange({ ...eq, on: !eq.on })}
-                  className={`wa-btn-surface px-2 py-0.5 text-[10px] font-mono-tabular font-semibold ${
-                    eq.on ? 'text-[var(--wa-accent)]' : 'text-[var(--wa-text-secondary)]'
-                  }`}
-                >
-                  ON
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onEqChange({ ...eq, auto: !eq.auto })}
-                  className={`wa-btn-surface px-2 py-0.5 text-[10px] font-mono-tabular font-semibold ${
-                    eq.auto ? 'text-[var(--wa-accent)]' : 'text-[var(--wa-text-secondary)]'
-                  }`}
-                >
-                  AUTO
-                </button>
-              </div>
-
-              <canvas
-                ref={eqCanvasRef}
-                width={113}
-                height={19}
-                className="wa-bevel-in bg-[#07080b] shrink-0"
-              />
-
-              <select
-                value=""
-                onChange={(e) => {
-                  if (e.target.value) applyPreset(e.target.value);
-                }}
-                aria-label="均衡器预设"
-                className="wa-btn-surface text-[10px] px-1.5 py-0.5 text-[var(--wa-text-primary)] bg-[var(--wa-bg-panel)] outline-none cursor-pointer"
-              >
-                <option value="" disabled>
-                  预设…
-                </option>
-                {Object.entries(EQ_PRESETS).map(([id, p]) => (
-                  <option key={id} value={id} className="bg-[#1b1b1f] text-[#e4e4e8]">
-                    {p.label}
-                  </option>
-                ))}
-              </select>
+        <section className="cr-chassis rounded-2xl p-3.5 flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--cr-brass)]" />
+              <h2 className="font-display text-[12px] font-semibold tracking-wide text-[var(--cr-text-primary)]">
+                10段均衡器
+              </h2>
             </div>
 
-            <div className="grid grid-cols-11 gap-1 pt-1 items-end">
-              <div className="flex flex-col items-center gap-1 pr-1 border-r border-[var(--wa-bevel-dark)]">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onEqChange({ ...eq, on: !eq.on })}
+                className={`cr-hw-btn px-2 py-0.5 rounded-md text-[10px] font-mono-tabular font-semibold ${
+                  eq.on
+                    ? 'text-[var(--cr-teal)] border-[rgba(46,230,184,0.4)]'
+                    : 'text-[var(--cr-text-secondary)]'
+                }`}
+              >
+                {eq.on ? '已开启' : '已旁通'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onEqChange({ ...eq, auto: !eq.auto })}
+                className={`cr-hw-btn px-2 py-0.5 rounded-md text-[10px] font-mono-tabular font-semibold ${
+                  eq.auto
+                    ? 'text-[var(--cr-amber-bright)] border-[var(--cr-brass-border-hi)]'
+                    : 'text-[var(--cr-text-secondary)]'
+                }`}
+                title="根据电台类型自动匹配最佳 EQ 曲线"
+              >
+                自动
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <canvas
+              ref={eqCanvasRef}
+              width={148}
+              height={24}
+              className="cr-glass-well rounded-md shrink-0"
+            />
+
+            <select
+              value=""
+              onChange={(e) => {
+                if (e.target.value) applyPreset(e.target.value);
+              }}
+              aria-label="均衡器预设"
+              className="cr-hw-btn flex-1 rounded-md text-[11px] px-2 py-1 text-[var(--cr-text-primary)] bg-[#172033] outline-none cursor-pointer"
+            >
+              <option value="" disabled>
+                选择音效预设…
+              </option>
+              {Object.entries(EQ_PRESETS).map(([id, p]) => (
+                <option key={id} value={id} className="bg-[#141c2d] text-[#eef2f8]">
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-11 gap-1 pt-1 items-end">
+            <div className="flex flex-col items-center gap-1 pr-1 border-r border-[var(--cr-hairline)]">
+              <div className="h-[68px] flex items-center justify-center">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={eq.preamp}
+                  onChange={(e) => onEqChange({ ...eq, preamp: Number(e.target.value) })}
+                  aria-label="前级增益"
+                  className="cr-fader w-[62px] -rotate-90"
+                />
+              </div>
+              <span className="font-mono-tabular text-[9px] text-[var(--cr-brass)]">前级</span>
+            </div>
+
+            {EQ_BANDS.map((b) => (
+              <div key={b.key} className="flex flex-col items-center gap-1">
                 <div className="h-[68px] flex items-center justify-center">
                   <input
                     type="range"
                     min={0}
                     max={100}
-                    value={eq.preamp}
-                    onChange={(e) => onEqChange({ ...eq, preamp: Number(e.target.value) })}
-                    aria-label="前级增益"
-                    className="w-[62px] -rotate-90 accent-[var(--wa-accent)] cursor-pointer"
+                    value={eq.bands[b.key] ?? 50}
+                    onChange={(e) => handleBandChange(b.key, Number(e.target.value))}
+                    onDoubleClick={() => handleBandChange(b.key, 50)}
+                    aria-label={`${b.label} Hz`}
+                    title={`${b.label}Hz（双击归零）`}
+                    className="cr-fader w-[62px] -rotate-90"
                   />
                 </div>
-                <span className="font-mono-tabular text-[9px] text-[var(--wa-text-secondary)]">PRE</span>
+                <span className="font-mono-tabular text-[9px] text-[var(--cr-text-secondary)]">
+                  {b.label}
+                </span>
               </div>
-
-              {EQ_BANDS.map((b) => (
-                <div key={b.key} className="flex flex-col items-center gap-1">
-                  <div className="h-[68px] flex items-center justify-center">
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={eq.bands[b.key] ?? 50}
-                      onChange={(e) => handleBandChange(b.key, Number(e.target.value))}
-                      onDoubleClick={() => handleBandChange(b.key, 50)}
-                      aria-label={`${b.label} Hz`}
-                      title={`${b.label}Hz（双击归零）`}
-                      className="w-[62px] -rotate-90 accent-[var(--wa-accent)] cursor-pointer"
-                    />
-                  </div>
-                  <span className="font-mono-tabular text-[9px] text-[var(--wa-text-secondary)]">
-                    {b.label}
-                  </span>
-                </div>
-              ))}
-            </div>
+            ))}
           </div>
         </section>
       )}
 
       {/* ============================================================
-          MODULE 3: SINGLE-SOURCE PLAYLIST / FAVORITES
+          MODULE 3: FAVORITES & TEMP QUEUE
          ============================================================ */}
       {plOpen && (
-        <section className="wa-bevel bg-[var(--wa-bg-surface)] flex flex-col flex-1 min-h-[210px]">
-          <div className="wa-titlebar-grad h-5 px-2 flex items-center justify-between border-b border-[var(--wa-bevel-dark)]">
-            <span className="text-[10px] font-semibold tracking-wider text-[var(--wa-text-primary)]">
-              WINAMP PLAYLIST · 收藏列表 ({playlist.length})
+        <section className="cr-chassis rounded-2xl p-3.5 flex flex-col flex-1 min-h-[200px] gap-2">
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <h2 className="font-display text-[12px] font-semibold tracking-wide text-[var(--cr-text-primary)]">
+              收藏播单
+            </h2>
+            <span className="font-mono-tabular text-[11px] text-[var(--cr-brass)]">
+              {playlist.length} 台{tempStation ? ' · 含临时' : ''}
             </span>
-            <button
-              type="button"
-              onClick={onTogglePlOpen}
-              className="text-[10px] text-[var(--wa-text-secondary)] hover:text-white px-1"
-              title="收起播放列表"
-            >
-              —
-            </button>
           </div>
 
-          <div className="p-2 flex flex-col flex-1 min-h-0 gap-1.5">
-            <div
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if ((e.key === 'Delete' || e.key === 'Backspace') && selectedUrlKey) {
-                  e.preventDefault();
-                  onRemoveTrack(selectedUrlKey);
-                }
-              }}
-              className="wa-bevel-in bg-[#040507] flex-1 min-h-[160px] max-h-[260px] overflow-y-auto wa-scroll font-mono-tabular text-[12px] outline-none focus:ring-1 focus:ring-[var(--wa-accent-dim)]"
-            >
-              {combinedTracks.length === 0 ? (
-                <div className="p-3 text-[11px] text-[var(--wa-text-secondary)] leading-relaxed">
-                  收藏列表为空。在右侧电台列表点 <span className="text-[var(--wa-accent)] font-bold">+</span> 即可收藏；双击任意电台将临时载入这里播放。
-                </div>
-              ) : (
-                combinedTracks.map(({ station, isTemp }, idx) => {
-                  const k = uk(station);
-                  const isPlayingThis = activeKey === k;
-                  const isSelected = selectedUrlKey === k;
-                  return (
-                    <div
-                      key={k + (isTemp ? '-tmp' : '')}
-                      onClick={() => onSelectTrack(k)}
-                      onDoubleClick={() => onPlayTrack(station)}
-                      className={`group flex items-center gap-1.5 px-2 py-1 cursor-pointer transition-colors ${
-                        isSelected
-                          ? 'bg-[var(--wa-select-bg)] text-white'
-                          : isPlayingThis
-                            ? 'bg-[#0f241c] text-[var(--wa-accent)]'
-                            : 'text-[var(--wa-lcd-text)] hover:bg-[#101815]'
-                      }`}
+          <div
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if ((e.key === 'Delete' || e.key === 'Backspace') && selectedUrlKey) {
+                e.preventDefault();
+                onRemoveTrack(selectedUrlKey);
+              }
+            }}
+            className="cr-glass-well rounded-xl flex-1 min-h-[150px] max-h-[250px] overflow-y-auto wa-scroll text-[12px] outline-none focus:border-[var(--cr-brass-border-hi)]"
+          >
+            {combinedTracks.length === 0 ? (
+              <div className="p-3.5 text-[12px] text-[var(--cr-text-secondary)] leading-relaxed">
+                播单暂无收藏。在右侧电台目录点击 <span className="text-[var(--cr-amber-bright)] font-semibold">+</span> 即可收入这里；双击任意电台将临时载入播放。
+              </div>
+            ) : (
+              combinedTracks.map(({ station, isTemp }, idx) => {
+                const k = uk(station);
+                const isPlayingThis = activeKey === k;
+                const isSelected = selectedUrlKey === k;
+                return (
+                  <div
+                    key={k + (isTemp ? '-tmp' : '')}
+                    onClick={() => onSelectTrack(k)}
+                    onDoubleClick={() => onPlayTrack(station)}
+                    className={`group flex items-center gap-2 px-2.5 py-1.5 cursor-pointer border-b border-white/[0.04] transition-colors ${
+                      isSelected
+                        ? 'bg-[var(--cr-bg-selected)] text-white'
+                        : isPlayingThis
+                          ? 'bg-[rgba(255,159,46,0.11)] text-[var(--cr-amber-bright)]'
+                          : 'text-[var(--cr-text-primary)] hover:bg-[var(--cr-bg-hover)]'
+                    }`}
+                  >
+                    <span className="font-mono-tabular text-[10px] text-[var(--cr-text-secondary)] w-4 shrink-0 text-right">
+                      {isTemp ? '•' : `${idx + 1}.`}
+                    </span>
+                    <span className="flex-1 min-w-0 truncate">
+                      {isPlayingThis && displayTitle !== station.name && displayTitle !== '准备就绪'
+                        ? `${station.name} — ${displayTitle}`
+                        : station.name}
+                    </span>
+                    {isTemp ? (
+                      <span className="text-[10px] text-[var(--cr-amber)] shrink-0">临时</span>
+                    ) : (
+                      <div className="hidden group-hover:flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onMoveTrack(k, -1);
+                          }}
+                          title="上移"
+                          className="p-0.5 hover:text-white text-[var(--cr-text-secondary)]"
+                        >
+                          <ChevronUp className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onMoveTrack(k, 1);
+                          }}
+                          title="下移"
+                          className="p-0.5 hover:text-white text-[var(--cr-text-secondary)]"
+                        >
+                          <ChevronDown className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRemoveTrack(k);
+                      }}
+                      title="移除 (Delete)"
+                      className="opacity-55 group-hover:opacity-100 hover:text-rose-400 p-0.5 shrink-0"
                     >
-                      <span className="text-[10px] text-[var(--wa-text-secondary)] w-4 shrink-0 text-right">
-                        {isTemp ? '•' : `${idx + 1}.`}
-                      </span>
-                      <span className="flex-1 min-w-0 truncate">
-                        {isPlayingThis && displayTitle !== station.name && displayTitle !== '准备就绪'
-                          ? `${station.name} — ${displayTitle}`
-                          : station.name}
-                      </span>
-                      {isTemp ? (
-                        <span className="text-[10px] text-amber-400 shrink-0">临时</span>
-                      ) : (
-                        <div className="hidden group-hover:flex items-center gap-0.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onMoveTrack(k, -1);
-                            }}
-                            title="上移"
-                            className="p-0.5 hover:text-white text-[var(--wa-text-secondary)]"
-                          >
-                            <ChevronUp className="w-3 h-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onMoveTrack(k, 1);
-                            }}
-                            title="下移"
-                            className="p-0.5 hover:text-white text-[var(--wa-text-secondary)]"
-                          >
-                            <ChevronDown className="w-3 h-3" />
-                          </button>
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onRemoveTrack(k);
-                        }}
-                        title="从列表移除 (Delete)"
-                        className="opacity-60 group-hover:opacity-100 hover:text-rose-400 p-0.5 shrink-0"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                  );
-                })
-              )}
-            </div>
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
 
-            <div className="flex items-center justify-between text-[10px] text-[var(--wa-text-secondary)] px-0.5">
-              <span>双击播放 · Delete 删除选中</span>
-              <span className="font-mono-tabular">
-                {tempStation ? '含 1 条临时播单' : '单源同步'}
-              </span>
-            </div>
+          <div className="flex items-center justify-between text-[11px] text-[var(--cr-text-muted)] px-0.5">
+            <span>双击播放 · Delete 删除选中</span>
+            <span>点击标题旁按钮可收起面板</span>
           </div>
         </section>
       )}

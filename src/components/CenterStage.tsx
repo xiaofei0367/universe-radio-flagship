@@ -270,7 +270,7 @@ export const CenterStage: React.FC<CenterStageProps> = ({
   }, [coverImgFailed, extras?.cover, coverData?.artworkUrl]);
 
   const headlineTitle =
-    alignedTitle || alignedRaw || currentStation?.name || '欢迎来到 80后怀旧网络收音机';
+    alignedTitle || alignedRaw || currentStation?.name || '欢迎来到宇宙电台旗舰店';
   const albumLabel = extras?.album || coverData?.album || lyricsData?.album || '';
   const metaParts = [
     alignedArtist || coverData?.artist || '',
@@ -291,19 +291,24 @@ export const CenterStage: React.FC<CenterStageProps> = ({
   const vinylPlaying = status === 'PLAYING' && pageVisible;
 
   return (
-    <section className="flex-1 min-w-0 flex flex-col gap-2 min-h-[460px] xl:min-h-0">
-      <div className="wa-bevel bg-[var(--wa-bg-surface)] px-3.5 py-2.5 flex flex-col gap-1 shrink-0">
+    <section className="flex-1 min-w-0 flex flex-col gap-3 min-h-[480px] xl:min-h-0">
+      {/* Now-Playing Headline Console */}
+      <div className="cr-chassis rounded-2xl px-4 py-3 flex flex-col gap-1 shrink-0">
         <div className="flex items-start justify-between gap-3">
           <h1
-            className="text-[17px] md:text-[19px] font-semibold leading-snug text-[var(--wa-text-primary)] truncate"
+            className="font-display text-[18px] md:text-[21px] font-semibold leading-snug text-[var(--cr-text-primary)] truncate"
             style={{ textWrap: 'balance' }}
             title={headlineTitle}
           >
             {headlineTitle}
           </h1>
           <span
-            className={`font-mono-tabular text-[11px] whitespace-nowrap shrink-0 pt-1 ${
-              status === 'ERROR' ? 'text-rose-400' : 'text-[var(--wa-accent)]'
+            className={`font-mono-tabular text-[11px] font-medium whitespace-nowrap shrink-0 pt-1 ${
+              status === 'PLAYING'
+                ? 'text-[var(--cr-teal)]'
+                : status === 'ERROR'
+                  ? 'text-rose-400'
+                  : 'text-[var(--cr-amber-bright)]'
             }`}
           >
             {status === 'PLAYING'
@@ -313,32 +318,32 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                 : status === 'RECONNECTING'
                   ? '断流自愈重连…'
                   : status === 'ERROR'
-                    ? '连接失败'
+                    ? '信号连接失败'
                     : status === 'PAUSED'
                       ? '已暂停'
-                      : '待机中'}
+                      : '波段待机中'}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--wa-text-secondary)]">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--cr-text-secondary)]">
           {metaParts.length > 0 ? (
             metaParts.map((part, idx) => (
               <React.Fragment key={`${part}-${idx}`}>
-                {idx > 0 && <span aria-hidden="true">·</span>}
-                <span className={idx === 0 && alignedArtist ? 'text-[var(--wa-text-primary)]' : ''}>
+                {idx > 0 && <span aria-hidden="true" className="text-[var(--cr-text-muted)]">·</span>}
+                <span className={idx === 0 && alignedArtist ? 'text-[var(--cr-amber-bright)] font-medium' : ''}>
                   {part}
                 </span>
               </React.Fragment>
             ))
           ) : (
-            <span>双击右侧全球电台列表即可开始收听，自动匹配同步歌词与高清专辑封面</span>
+            <span>双击右侧全球波段列表即可开启调频，自动匹配同步歌词与高清专辑封面</span>
           )}
         </div>
       </div>
 
-      {/* Main Dark Studio Stage */}
+      {/* Main Cosmic Orbital Stage */}
       <div
-        className="wa-bevel-in bg-[#050609] relative flex-1 min-h-[340px] xl:min-h-0 flex flex-col overflow-hidden"
+        className="cr-glass-well rounded-2xl relative flex-1 min-h-[350px] xl:min-h-0 flex flex-col overflow-hidden"
         style={{ contain: 'layout paint' }}
       >
         {effectiveCoverUrl && (
@@ -348,19 +353,32 @@ export const CenterStage: React.FC<CenterStageProps> = ({
             aria-hidden="true"
             referrerPolicy="no-referrer"
             onError={() => setCoverImgFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover opacity-15 blur-xl scale-105 transform-gpu pointer-events-none select-none"
+            className="absolute inset-0 w-full h-full object-cover opacity-18 blur-2xl scale-105 transform-gpu pointer-events-none select-none"
           />
         )}
+
+        {/* Cosmic Saturn Orbital Backdrop */}
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              'radial-gradient(circle at center, rgba(10,12,18,0.45) 0%, rgba(5,6,9,0.88) 100%)',
+              'radial-gradient(circle at center, rgba(16, 29, 58, 0.55) 0%, rgba(5, 9, 20, 0.92) 100%)',
           }}
         />
+        <svg
+          viewBox="0 0 600 400"
+          className="absolute inset-0 w-full h-full pointer-events-none opacity-40"
+          preserveAspectRatio="xMidYMid slice"
+          aria-hidden="true"
+        >
+          <circle cx="300" cy="200" r="145" fill="none" stroke="rgba(212,180,117,0.12)" strokeWidth="1" />
+          <circle cx="300" cy="200" r="205" fill="none" stroke="rgba(46,230,184,0.08)" strokeWidth="1" strokeDasharray="3 6" />
+          <circle cx="300" cy="200" r="265" fill="none" stroke="rgba(212,180,117,0.06)" strokeWidth="1" />
+        </svg>
 
-        <div className="relative z-10 flex items-center justify-between px-3.5 pt-2.5 shrink-0">
-          <div className="text-[11px] font-mono-tabular text-[var(--wa-text-secondary)] truncate">
+        {/* Stage Header Bar */}
+        <div className="relative z-10 flex items-center justify-between px-4 pt-3 shrink-0">
+          <div className="text-[11px] font-mono-tabular text-[var(--cr-text-secondary)] truncate">
             {showingLyrics
               ? parsedLines.length > 0
                 ? 'LRCLIB 同步歌词 · 点击任意行校准时间轴'
@@ -368,20 +386,20 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                   ? 'LRCLIB 纯文本歌词'
                   : '同步歌词'
               : effectiveCoverUrl
-                ? '专辑封面展示'
+                ? '唱片封面舞台'
                 : currentStation
-                  ? '电台黑胶唱盘'
-                  : '等待开播'}
+                  ? '星轨黑胶唱盘'
+                  : '宇宙电台 · 星海待机'}
           </div>
 
-          <div className="flex items-center gap-1 bg-black/45 p-0.5 border border-white/10">
+          <div className="flex items-center gap-1 rounded-lg bg-[#0b1224]/85 p-1 border border-[var(--cr-brass-border)]">
             <button
               type="button"
               onClick={() => setViewMode('auto')}
-              className={`px-2 py-0.5 text-[11px] transition-colors ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap transition-colors ${
                 viewMode === 'auto'
-                  ? 'bg-[var(--wa-bg-surface)] text-[var(--wa-accent)]'
-                  : 'text-[var(--wa-text-secondary)] hover:text-white'
+                  ? 'bg-[var(--cr-bg-elevated)] text-[var(--cr-amber-bright)]'
+                  : 'text-[var(--cr-text-secondary)] hover:text-white'
               }`}
             >
               自动
@@ -389,10 +407,10 @@ export const CenterStage: React.FC<CenterStageProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('lyrics')}
-              className={`px-2 py-0.5 text-[11px] flex items-center gap-1 transition-colors ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-1 whitespace-nowrap transition-colors ${
                 viewMode === 'lyrics'
-                  ? 'bg-[var(--wa-bg-surface)] text-[var(--wa-accent)]'
-                  : 'text-[var(--wa-text-secondary)] hover:text-white'
+                  ? 'bg-[var(--cr-bg-elevated)] text-[var(--cr-teal)]'
+                  : 'text-[var(--cr-text-secondary)] hover:text-white'
               }`}
             >
               <FileText className="w-3 h-3" />
@@ -401,25 +419,26 @@ export const CenterStage: React.FC<CenterStageProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('cover')}
-              className={`px-2 py-0.5 text-[11px] flex items-center gap-1 transition-colors ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-medium flex items-center gap-1 whitespace-nowrap transition-colors ${
                 viewMode === 'cover'
-                  ? 'bg-[var(--wa-bg-surface)] text-[var(--wa-accent)]'
-                  : 'text-[var(--wa-text-secondary)] hover:text-white'
+                  ? 'bg-[var(--cr-bg-elevated)] text-[var(--cr-amber-bright)]'
+                  : 'text-[var(--cr-text-secondary)] hover:text-white'
               }`}
             >
               <Disc3 className="w-3 h-3" />
-              <span>封面</span>
+              <span>唱片</span>
             </button>
           </div>
         </div>
 
+        {/* Stage Content Body */}
         {showingLyrics ? (
           <div
             ref={listBoxRef}
             className="relative z-10 flex-1 min-h-0 overflow-y-auto wa-scroll px-6 py-8 flex flex-col items-center"
           >
             {lyricsLoading ? (
-              <div className="my-auto text-[13px] text-[var(--wa-text-secondary)]">
+              <div className="my-auto text-[13px] text-[var(--cr-text-secondary)]">
                 正在检索 LRCLIB 同步歌词…
               </div>
             ) : parsedLines.length > 0 ? (
@@ -441,13 +460,13 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                       title="点击此行可将歌词时间轴校准到当前播放时刻"
                       className={`group w-full px-3 py-1 transition-all duration-200 cursor-pointer ${
                         isOn
-                          ? 'text-[19px] md:text-[23px] font-semibold text-[var(--wa-accent)] scale-[1.02]'
+                          ? 'text-[19px] md:text-[23px] font-semibold text-[var(--cr-teal)] scale-[1.02] drop-shadow-[0_0_12px_rgba(46,230,184,0.35)]'
                           : distance <= 2
-                            ? 'text-[14px] md:text-[15px] text-[var(--wa-text-primary)]/75 hover:text-white'
-                            : 'text-[13px] md:text-[14px] text-[var(--wa-text-secondary)]/55 hover:text-[var(--wa-text-primary)]'
+                            ? 'text-[14px] md:text-[15px] text-[var(--cr-text-primary)]/80 hover:text-white'
+                            : 'text-[13px] md:text-[14px] text-[var(--cr-text-secondary)]/55 hover:text-[var(--cr-text-primary)]'
                       }`}
                     >
-                      <span className="font-mono-tabular text-[10px] text-[var(--wa-text-secondary)] opacity-0 group-hover:opacity-80 mr-2">
+                      <span className="font-mono-tabular text-[10px] text-[var(--cr-brass)] opacity-0 group-hover:opacity-85 mr-2">
                         {formatTime(line.time)}
                       </span>
                       <span>{line.text}</span>
@@ -456,12 +475,12 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                 })}
               </div>
             ) : lyricsData?.plain ? (
-              <pre className="whitespace-pre-wrap font-sans text-[14px] md:text-[15px] leading-8 text-[var(--wa-text-primary)] text-center max-w-[580px] py-6">
+              <pre className="whitespace-pre-wrap font-sans text-[14px] md:text-[15px] leading-8 text-[var(--cr-text-primary)] text-center max-w-[580px] py-6">
                 {lyricsData.plain}
               </pre>
             ) : (
-              <div className="my-auto text-center max-w-[420px] flex flex-col items-center gap-2">
-                <p className="text-[13px] text-[var(--wa-text-secondary)]">
+              <div className="my-auto text-center max-w-[420px] flex flex-col items-center gap-2.5">
+                <p className="text-[13px] text-[var(--cr-text-secondary)]">
                   {alignedRaw
                     ? `暂未找到「${alignedRaw}」的歌词记录`
                     : '当前电台暂未播报歌曲名'}
@@ -469,9 +488,9 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                 <button
                   type="button"
                   onClick={() => setViewMode('cover')}
-                  className="wa-btn-surface px-3 py-1 text-[12px] text-[var(--wa-accent)]"
+                  className="cr-hw-btn rounded-lg px-3.5 py-1.5 text-[12px] text-[var(--cr-amber-bright)]"
                 >
-                  切换到专辑封面视图
+                  切换到唱片封面视图
                 </button>
               </div>
             )}
@@ -481,21 +500,23 @@ export const CenterStage: React.FC<CenterStageProps> = ({
             <div className="relative flex items-center justify-center">
               {effectiveCoverUrl ? (
                 <div className="relative flex items-center">
+                  {/* Vinyl Disc behind Album Art */}
                   <div
-                    className={`hidden sm:flex items-center justify-center w-36 h-36 md:w-44 md:h-44 rounded-full -mr-20 order-2 border border-white/10 shadow-2xl wa-vinyl-spin ${
+                    className={`hidden sm:flex items-center justify-center w-36 h-36 md:w-44 md:h-44 rounded-full -mr-20 order-2 border border-[var(--cr-brass-border)] shadow-2xl wa-vinyl-spin ${
                       vinylPlaying ? '' : 'wa-vinyl-paused'
                     }`}
                     style={{
                       background:
-                        'repeating-radial-gradient(circle at center, #0e1015 0px, #0e1015 4px, #171a22 5px, #0b0c10 6px)',
+                        'repeating-radial-gradient(circle at center, #0c1222 0px, #0c1222 4px, #162038 5px, #080d1a 6px)',
                     }}
                   >
-                    <div className="w-12 h-12 rounded-full bg-[var(--wa-accent-dim)]/30 border border-[var(--wa-accent)]/40 flex items-center justify-center">
-                      <div className="w-3 h-3 rounded-full bg-[#050609] border border-white/30" />
+                    <div className="w-12 h-12 rounded-full bg-[rgba(212,180,117,0.2)] border border-[var(--cr-brass-border-hi)] flex items-center justify-center">
+                      <div className="w-3 h-3 rounded-full bg-[#060b18] border border-[var(--cr-brass)]" />
                     </div>
                   </div>
 
-                  <div className="relative z-10 order-1 w-40 h-40 sm:w-48 sm:h-48 md:w-56 md:h-56 wa-bevel bg-[#0d0f14] shadow-2xl overflow-hidden">
+                  {/* Brass-Framed Album Artwork */}
+                  <div className="relative z-10 order-1 w-40 h-40 sm:w-48 sm:h-48 md:w-56 md:h-56 rounded-xl border border-[var(--cr-brass-border-hi)] bg-[#0b1224] shadow-[0_18px_40px_rgba(0,0,0,0.7)] overflow-hidden">
                     <img
                       src={effectiveCoverUrl}
                       alt={headlineTitle}
@@ -506,38 +527,51 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                   </div>
                 </div>
               ) : (
-                <div
-                  className={`relative w-44 h-44 sm:w-52 sm:h-52 rounded-full border border-white/15 shadow-2xl flex items-center justify-center wa-vinyl-spin ${
-                    vinylPlaying ? '' : 'wa-vinyl-paused'
-                  }`}
-                  style={{
-                    background:
-                      'repeating-radial-gradient(circle at center, #0c0d12 0px, #0c0d12 5px, #171922 6px, #090a0e 8px)',
-                  }}
-                >
-                  <div className="w-20 h-20 rounded-full wa-bevel bg-[var(--wa-bg-panel)] flex items-center justify-center overflow-hidden p-1">
-                    {currentStation?.favicon && !faviconFailed ? (
-                      <img
-                        src={currentStation.favicon}
-                        alt={currentStation.name}
-                        referrerPolicy="no-referrer"
-                        onError={() => setFaviconFailed(true)}
-                        className="w-full h-full object-cover rounded-full"
-                      />
-                    ) : (
-                      <Radio className="w-8 h-8 text-[var(--wa-accent)]" />
-                    )}
+                /* Cosmic Saturn-Ring Turntable (Logo-inspired fallback & idle centerpiece) */
+                <div className="relative flex items-center justify-center">
+                  <div
+                    className="absolute w-64 h-64 sm:w-72 sm:h-72 rounded-full border border-[var(--cr-brass-border)] pointer-events-none"
+                    style={{ transform: 'rotateX(66deg) rotateZ(-14deg)' }}
+                  />
+                  <div
+                    className={`relative w-44 h-44 sm:w-52 sm:h-52 rounded-full border border-[var(--cr-brass-border-hi)] shadow-[0_20px_50px_rgba(0,0,0,0.75)] flex items-center justify-center wa-vinyl-spin ${
+                      vinylPlaying ? '' : 'wa-vinyl-paused'
+                    }`}
+                    style={{
+                      background:
+                        'repeating-radial-gradient(circle at center, #0a1020 0px, #0a1020 5px, #151f36 6px, #070b16 8px)',
+                    }}
+                  >
+                    <div className="w-22 h-22 rounded-full border border-[var(--cr-brass-border-hi)] bg-[#10182b] flex items-center justify-center overflow-hidden p-1 shadow-inner">
+                      {currentStation?.favicon && !faviconFailed ? (
+                        <img
+                          src={currentStation.favicon}
+                          alt={currentStation.name}
+                          referrerPolicy="no-referrer"
+                          onError={() => setFaviconFailed(true)}
+                          className="w-full h-full object-cover rounded-full"
+                        />
+                      ) : currentStation ? (
+                        <Radio className="w-8 h-8 text-[var(--cr-amber-bright)]" />
+                      ) : (
+                        <img
+                          src="/favicon.png"
+                          alt="宇宙电台旗舰店"
+                          className="w-full h-full object-cover rounded-full"
+                        />
+                      )}
+                    </div>
+                    <div className="absolute w-3 h-3 rounded-full bg-[#060b18] border border-[var(--cr-brass)]" />
                   </div>
-                  <div className="absolute w-3 h-3 rounded-full bg-[#050609] border border-white/40" />
                 </div>
               )}
             </div>
 
             <div className="max-w-[520px] flex flex-col gap-1">
-              <div className="text-[16px] md:text-[18px] font-semibold text-[var(--wa-text-primary)] truncate">
-                {alignedTitle || alignedRaw || currentStation?.name || '选择电台开始收听'}
+              <div className="font-display text-[17px] md:text-[19px] font-semibold text-[var(--cr-text-primary)] truncate">
+                {alignedTitle || alignedRaw || currentStation?.name || '选择波段电台开始调频'}
               </div>
-              <div className="text-[12px] text-[var(--wa-text-secondary)] truncate">
+              <div className="text-[12px] text-[var(--cr-text-secondary)] truncate">
                 {[
                   alignedArtist || coverData?.artist || '',
                   albumLabel,
@@ -550,28 +584,32 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                     : lyricsData?.instrumental
                       ? '纯音乐曲目（Instrumental）'
                       : currentStation
-                        ? '当前电台未发送歌词或暂未匹配到歌词，已切换至封面展示'
-                        : '全球数万个广播电台随时待命')}
+                        ? '当前电台暂未发送歌词或未匹配到歌词，已切换唱片展示'
+                        : '全球网络广播电台随时待命')}
               </div>
             </div>
           </div>
         )}
 
-        <div className="relative z-10 bg-black/75 border-t border-white/10 shrink-0">
+        {/* Integrated Stage Transport Dock */}
+        <div className="relative z-10 bg-[#080e1d]/90 backdrop-blur-md border-t border-[var(--cr-brass-border)] shrink-0">
           <div className="w-full h-[2px] bg-white/10">
             <div
-              className="h-full bg-[var(--wa-accent)] transition-[width] duration-300"
-              style={{ width: `${progressRatio}%` }}
+              className="h-full transition-[width] duration-300"
+              style={{
+                width: `${progressRatio}%`,
+                background: 'linear-gradient(90deg, #2ee6b8 0%, #d4b475 55%, #ff9f2e 100%)',
+              }}
             />
           </div>
 
-          <div className="px-3 py-1.5 flex items-center justify-between gap-2 flex-wrap">
+          <div className="px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={onPrev}
                 title="上一台"
-                className="p-1 text-[var(--wa-text-primary)] hover:text-[var(--wa-accent)] transition-colors"
+                className="p-1.5 rounded-md text-[var(--cr-text-primary)] hover:text-[var(--cr-amber-bright)] transition-colors"
               >
                 <SkipBack className="w-4 h-4" />
               </button>
@@ -579,10 +617,10 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                 type="button"
                 onClick={onTogglePlayPause}
                 title={status === 'PLAYING' ? '暂停' : '播放'}
-                className="p-1 text-[var(--wa-text-primary)] hover:text-[var(--wa-accent)] transition-colors"
+                className="p-1.5 rounded-md text-[var(--cr-text-primary)] hover:text-[var(--cr-amber-bright)] transition-colors"
               >
                 {status === 'PLAYING' ? (
-                  <Pause className="w-4 h-4 text-[var(--wa-accent)]" />
+                  <Pause className="w-4 h-4 text-[var(--cr-amber-bright)]" />
                 ) : (
                   <Play className="w-4 h-4" />
                 )}
@@ -591,7 +629,7 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                 type="button"
                 onClick={onNext}
                 title="下一台"
-                className="p-1 text-[var(--wa-text-primary)] hover:text-[var(--wa-accent)] transition-colors"
+                className="p-1.5 rounded-md text-[var(--cr-text-primary)] hover:text-[var(--cr-amber-bright)] transition-colors"
               >
                 <SkipForward className="w-4 h-4" />
               </button>
@@ -599,13 +637,13 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                 type="button"
                 onClick={onRandomNext}
                 title="同类型随机换台（音乐台只随机音乐，自动避开新闻评书与失效台）"
-                className="px-1.5 py-0.5 text-[var(--wa-text-primary)] hover:text-[var(--wa-accent)] transition-colors flex items-center gap-1 whitespace-nowrap"
+                className="px-2 py-1 rounded-md text-[var(--cr-teal)] hover:text-white transition-colors flex items-center gap-1 whitespace-nowrap"
               >
-                <Shuffle className="w-3.5 h-3.5 text-[var(--wa-accent)]" />
-                <span className="hidden sm:inline text-[11px]">随机换台</span>
+                <Shuffle className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline text-[11px] font-medium">随机漫游</span>
               </button>
 
-              <span className="font-mono-tabular text-[12px] text-[var(--wa-text-secondary)] ml-1.5">
+              <span className="font-mono-tabular text-[12px] text-[var(--cr-text-secondary)] ml-1">
                 {extras && extras.duration > 0
                   ? `${formatTime(effectiveTime)} / ${formatTime(extras.duration)}`
                   : formatTime(elapsedSec)}
@@ -614,23 +652,23 @@ export const CenterStage: React.FC<CenterStageProps> = ({
 
             <div className="flex items-center gap-2">
               {showingLyrics && parsedLines.length > 0 && (
-                <div className="flex items-center gap-0.5 border border-white/10 bg-black/40 px-1 py-0.5">
+                <div className="flex items-center gap-0.5 rounded-md border border-[var(--cr-brass-border)] bg-[#060b18]/80 px-1.5 py-0.5">
                   <button
                     type="button"
                     onClick={() => setOffsetSec((v) => Math.round((v - 0.5) * 10) / 10)}
                     title="歌词提前 0.5 秒"
-                    className="p-0.5 text-[var(--wa-text-secondary)] hover:text-white"
+                    className="p-0.5 text-[var(--cr-text-secondary)] hover:text-white"
                   >
                     <Minus className="w-3 h-3" />
                   </button>
-                  <span className="font-mono-tabular text-[11px] text-[var(--wa-text-primary)] px-1">
+                  <span className="font-mono-tabular text-[11px] text-[var(--cr-text-primary)] px-1">
                     {offsetSec >= 0 ? `+${offsetSec.toFixed(1)}s` : `${offsetSec.toFixed(1)}s`}
                   </span>
                   <button
                     type="button"
                     onClick={() => setOffsetSec((v) => Math.round((v + 0.5) * 10) / 10)}
                     title="歌词延后 0.5 秒"
-                    className="p-0.5 text-[var(--wa-text-secondary)] hover:text-white"
+                    className="p-0.5 text-[var(--cr-text-secondary)] hover:text-white"
                   >
                     <Plus className="w-3 h-3" />
                   </button>
@@ -638,7 +676,7 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                     type="button"
                     onClick={() => setOffsetSec(0)}
                     title="重置歌词偏移"
-                    className="p-0.5 text-[var(--wa-text-secondary)] hover:text-[var(--wa-accent)]"
+                    className="p-0.5 text-[var(--cr-text-secondary)] hover:text-[var(--cr-teal)]"
                   >
                     <RotateCcw className="w-3 h-3" />
                   </button>
@@ -649,9 +687,9 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                 type="button"
                 onClick={onToggleSync}
                 title="切换歌名与歌词是否按音频真实解码缓冲延迟对齐"
-                className="flex items-center gap-1 text-[11px] font-mono-tabular text-[var(--wa-text-secondary)] hover:text-white transition-colors whitespace-nowrap"
+                className="flex items-center gap-1 text-[11px] font-mono-tabular text-[var(--cr-text-secondary)] hover:text-white transition-colors whitespace-nowrap"
               >
-                <Clock className="w-3 h-3 text-[var(--wa-accent)]" />
+                <Clock className="w-3 h-3 text-[var(--cr-brass)]" />
                 <span className="hidden sm:inline">
                   {syncEnabled ? `缓冲对齐 ${(measuredLagMs / 1000).toFixed(1)}s` : '对齐: 关'}
                 </span>
@@ -661,10 +699,10 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                 type="button"
                 onClick={onOpenPip}
                 title="开启置顶画中画悬浮窗"
-                className={`p-1 transition-colors ${
+                className={`p-1 rounded-md transition-colors ${
                   pipActive
-                    ? 'text-[var(--wa-accent)]'
-                    : 'text-[var(--wa-text-secondary)] hover:text-white'
+                    ? 'text-[var(--cr-teal)]'
+                    : 'text-[var(--cr-text-secondary)] hover:text-white'
                 }`}
               >
                 <PictureInPicture2 className="w-4 h-4" />
@@ -674,14 +712,15 @@ export const CenterStage: React.FC<CenterStageProps> = ({
         </div>
       </div>
 
-      <div className="wa-bevel bg-[var(--wa-bg-surface)] px-3 py-2 flex items-center justify-between gap-2 flex-wrap shrink-0">
+      {/* Hardware Quick-Action Bar */}
+      <div className="cr-chassis rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 flex-wrap shrink-0">
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
             disabled={!currentStation}
             onClick={() => currentStation && onToggleFavorite(currentStation)}
-            className={`wa-btn-surface px-2.5 py-1 text-[12px] flex items-center gap-1.5 whitespace-nowrap disabled:opacity-45 ${
-              isFavorite ? 'text-[var(--wa-accent)]' : 'text-[var(--wa-text-primary)]'
+            className={`cr-hw-btn rounded-lg px-3 py-1.5 text-[12px] font-medium flex items-center gap-1.5 whitespace-nowrap disabled:opacity-45 ${
+              isFavorite ? 'text-[var(--cr-amber-bright)] border-[var(--cr-brass-border-hi)]' : 'text-[var(--cr-text-primary)]'
             }`}
           >
             {isFavorite ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
@@ -692,7 +731,7 @@ export const CenterStage: React.FC<CenterStageProps> = ({
             type="button"
             onClick={onRandomNext}
             title="像真收音机一样同类型随机切台（自动避开新闻评书与失效台）"
-            className="wa-btn-surface px-2.5 py-1 text-[12px] flex items-center gap-1.5 text-[var(--wa-accent)] hover:text-white whitespace-nowrap"
+            className="cr-hw-btn rounded-lg px-3 py-1.5 text-[12px] font-medium flex items-center gap-1.5 text-[var(--cr-teal)] hover:text-white whitespace-nowrap"
           >
             <Shuffle className="w-3.5 h-3.5" />
             <span>随机换台</span>
@@ -707,7 +746,7 @@ export const CenterStage: React.FC<CenterStageProps> = ({
                 ? `一键切回对比台：${previousStation.name}`
                 : '切换过两个电台后即可一键 A/B 对比'
             }
-            className="wa-btn-surface px-2.5 py-1 text-[12px] flex items-center gap-1.5 text-[var(--wa-text-primary)] hover:text-[var(--wa-accent)] whitespace-nowrap disabled:opacity-45"
+            className="cr-hw-btn rounded-lg px-3 py-1.5 text-[12px] font-medium flex items-center gap-1.5 text-[var(--cr-text-primary)] hover:text-[var(--cr-amber-bright)] whitespace-nowrap disabled:opacity-45"
           >
             <ArrowLeftRight className="w-3.5 h-3.5" />
             <span>A/B 台对比</span>
@@ -718,7 +757,7 @@ export const CenterStage: React.FC<CenterStageProps> = ({
             disabled={!currentStation}
             onClick={onReconnect}
             title="强制重新建立音频流连接"
-            className="wa-btn-surface px-2.5 py-1 text-[12px] flex items-center gap-1.5 text-[var(--wa-text-primary)] hover:text-[var(--wa-accent)] whitespace-nowrap disabled:opacity-45"
+            className="cr-hw-btn rounded-lg px-3 py-1.5 text-[12px] font-medium flex items-center gap-1.5 text-[var(--cr-text-primary)] hover:text-[var(--cr-amber-bright)] whitespace-nowrap disabled:opacity-45"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>重连流</span>
@@ -727,8 +766,8 @@ export const CenterStage: React.FC<CenterStageProps> = ({
           <button
             type="button"
             onClick={onToggleMini}
-            className={`wa-btn-surface px-2.5 py-1 text-[12px] flex items-center gap-1.5 whitespace-nowrap ${
-              miniOpen ? 'text-[var(--wa-accent)]' : 'text-[var(--wa-text-primary)]'
+            className={`cr-hw-btn rounded-lg px-3 py-1.5 text-[12px] font-medium flex items-center gap-1.5 whitespace-nowrap ${
+              miniOpen ? 'text-[var(--cr-amber-bright)] border-[var(--cr-brass-border-hi)]' : 'text-[var(--cr-text-primary)]'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -737,7 +776,7 @@ export const CenterStage: React.FC<CenterStageProps> = ({
         </div>
 
         {extras?.has_next && (
-          <div className="text-[11px] font-mono-tabular text-[var(--wa-text-secondary)] truncate max-w-[260px]">
+          <div className="text-[11px] font-mono-tabular text-[var(--cr-text-secondary)] truncate max-w-[260px]">
             下一首：{[extras.next_artist, extras.next_title].filter(Boolean).join(' - ')}
           </div>
         )}

@@ -1,4 +1,4 @@
-import type { EqState, PlaybackStatus, Station, ThemeId, VisMode } from '../types';
+import type { EqState, PlaybackStatus, Station, VisMode } from '../types';
 import { EQ_BANDS, streamProxyUrl } from '../utils/station';
 
 export interface AudioEnergy {
@@ -7,6 +7,13 @@ export interface AudioEnergy {
   mid: number;
   high: number;
   src: 'freq' | 'time' | 'none';
+}
+
+interface RemoteVisFrame {
+  g: number;
+  t: number;
+  b: number[];
+  w: number[];
 }
 
 class RadioAudioEngine {
@@ -54,6 +61,13 @@ class RadioAudioEngine {
   private cachedUEnd = 1;
   private bgCanvas: HTMLCanvasElement | null = null;
   private listeners = new Set<() => void>();
+
+  private visEs: EventSource | null = null;
+  private remoteVisFrames: RemoteVisFrame[] = [];
+  private remoteGen = -1;
+  private remoteBaseTimeOffset: number | null = null;
+  private localSignalFrames = 0;
+  private localSignalConfirmed = false;
 
   constructor() {
     this.audio = new Audio();
@@ -266,12 +280,117 @@ class RadioAudioEngine {
     }
   }
 
+  private openVisStream() {
+    if (typeof EventSource === 'undefined' || this.localSignalConfirmed) return;
+    if (this.visEs) {
+      if (this.visEs.readyState !== EventSource.CLOSED) return;
+      this.closeVisStream();
+    }
+    try {
+      const es = new EventSource('/api/vis-events');
+      this.visEs = es;
+      es.onmessage = (ev) => {
+        try {
+          const frame = JSON.parse(ev.data) as Partial<RemoteVisFrame>;
+          if (
+            typeof frame.g !== 'number' ||
+            typeof frame.t !== 'number' ||
+            !Array.isArray(frame.b)
+          ) {
+            return;
+          }
+          if (frame.g < this.remoteGen) return;
+          if (frame.g > this.remoteGen) {
+            this.remoteGen = frame.g;
+            this.remoteVisFrames = [];
+            this.remoteBaseTimeOffset = null;
+          }
+          this.remoteVisFrames.push({
+            g: frame.g,
+            t: frame.t,
+            b: frame.b,
+            w: Array.isArray(frame.w) ? frame.w : [],
+          });
+          if (this.remoteVisFrames.length > 480) {
+            this.remoteVisFrames.splice(0, this.remoteVisFrames.length - 480);
+          }
+        } catch {
+          // ignore malformed vis frame
+        }
+      };
+      es.onerror = () => {
+        if (this.visEs === es && !this.shouldPlay) {
+          this.closeVisStream();
+        }
+      };
+    } catch {
+      // ignore EventSource errors
+    }
+  }
+
+  private closeVisStream() {
+    if (this.visEs) {
+      try {
+        this.visEs.close();
+      } catch {
+        // ignore
+      }
+      this.visEs = null;
+    }
+    this.remoteVisFrames = [];
+    this.remoteBaseTimeOffset = null;
+  }
+
+  private getAlignedRemoteFrame(): RemoteVisFrame | null {
+    const frames = this.remoteVisFrames;
+    if (frames.length === 0) return null;
+
+    const rawCur = this.getElapsedSeconds();
+    if (this.remoteBaseTimeOffset === null && rawCur > 0) {
+      const latestT = frames[frames.length - 1].t;
+      this.remoteBaseTimeOffset = rawCur - latestT > 5 ? rawCur - frames[0].t : 0;
+    }
+    const targetSec = Math.max(0, rawCur - (this.remoteBaseTimeOffset || 0));
+
+    // Prune stale frames older than 3s behind playback cursor
+    while (frames.length > 2 && frames[1].t < targetSec - 3) {
+      frames.shift();
+    }
+
+    if (targetSec <= frames[0].t) {
+      return frames[0];
+    }
+    const last = frames[frames.length - 1];
+    if (targetSec >= last.t) {
+      return targetSec - last.t > 2.2 ? null : last;
+    }
+
+    let lo = 0;
+    let hi = frames.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (frames[mid].t < targetSec) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo > 0 && Math.abs(frames[lo - 1].t - targetSec) <= Math.abs(frames[lo].t - targetSec)) {
+      return frames[lo - 1];
+    }
+    return frames[lo];
+  }
+
   private startAudioElement(station: Station) {
     const gen = ++this.playGen;
     this.ensureGraph();
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    this.remoteGen = -1;
+    this.remoteVisFrames = [];
+    this.remoteBaseTimeOffset = null;
+    this.localSignalFrames = 0;
+    this.localSignalConfirmed = false;
+    this.openVisStream();
+
     this.audio.muted = false;
     const proxyUrl = `${streamProxyUrl(station)}&_t=${Date.now()}`;
     this.audio.src = proxyUrl;
@@ -282,6 +401,7 @@ class RadioAudioEngine {
       }
       if (err instanceof DOMException && err.name === 'NotAllowedError') {
         this.shouldPlay = false;
+        this.closeVisStream();
         this.setStatus('PAUSED');
         return;
       }
@@ -306,6 +426,7 @@ class RadioAudioEngine {
     this.playGen += 1;
     this.shouldPlay = false;
     this.clearReconnect();
+    this.closeVisStream();
     this.audio.pause();
     this.audio.removeAttribute('src');
     this.audio.load();
@@ -333,6 +454,7 @@ class RadioAudioEngine {
     this.playGen += 1;
     this.shouldPlay = false;
     this.clearReconnect();
+    this.closeVisStream();
     this.reconnectAttempt = 0;
     this.audio.pause();
     this.audio.removeAttribute('src');
@@ -349,6 +471,7 @@ class RadioAudioEngine {
     this.playGen += 1;
     this.shouldPlay = false;
     this.clearReconnect();
+    this.closeVisStream();
     this.reconnectAttempt = 0;
     this.audio.pause();
     this.audio.removeAttribute('src');
@@ -470,10 +593,10 @@ class RadioAudioEngine {
   }
 
   getAudioEnergy(): AudioEnergy {
-    if (!this.analyser || !this.isStreamActive()) {
+    if (!this.isStreamActive()) {
       return { intensity: 0, low: 0, mid: 0, high: 0, src: 'none' };
     }
-    if (this.freqBuf) {
+    if (this.analyser && this.freqBuf) {
       this.analyser.getByteFrequencyData(this.freqBuf);
       const n = this.freqBuf.length;
       const a = Math.max(1, Math.floor(n * 0.08));
@@ -492,7 +615,7 @@ class RadioAudioEngine {
         return { intensity, low, mid, high, src: 'freq' };
       }
     }
-    if (this.timeBuf) {
+    if (this.analyser && this.timeBuf) {
       this.analyser.getByteTimeDomainData(this.timeBuf);
       let sq = 0;
       for (let i = 0; i < this.timeBuf.length; i += 1) {
@@ -503,6 +626,20 @@ class RadioAudioEngine {
       if (rms > 0.002) {
         return { intensity: Math.min(1, rms * 3.2), low: rms, mid: rms, high: rms, src: 'time' };
       }
+    }
+    const remote = this.getAlignedRemoteFrame();
+    if (remote && remote.b.length >= 19) {
+      let low = 0;
+      let mid = 0;
+      let high = 0;
+      for (let i = 0; i < 4; i += 1) low += remote.b[i];
+      for (let i = 4; i < 13; i += 1) mid += remote.b[i];
+      for (let i = 13; i < 19; i += 1) high += remote.b[i];
+      low /= 4 * 15;
+      mid /= 9 * 15;
+      high /= 6 * 15;
+      const intensity = Math.min(1, Math.max(0, (low * 1.5 + mid * 1.2 + high * 0.8) * 1.1));
+      return { intensity, low, mid, high, src: 'freq' };
     }
     return { intensity: 0, low: 0, mid: 0, high: 0, src: 'none' };
   }
@@ -523,38 +660,44 @@ class RadioAudioEngine {
       this.ctx.resume().catch(() => {});
     }
 
-    if (!this.analyser || !active || !this.freqBuf) {
+    if (!active) {
       this.saTargets.fill(0);
     } else if (now < this.lastAnalysisTs || now - this.lastAnalysisTs >= this.ANALYSIS_INTERVAL_MS) {
       this.lastAnalysisTs = now;
-      this.analyser.getByteFrequencyData(this.freqBuf);
 
       let freqPeak = 0;
-      for (let b = 0; b < this.freqBuf.length; b += 1) {
-        if (this.freqBuf[b] > freqPeak) freqPeak = this.freqBuf[b];
-      }
-
-      const n = this.freqBuf.length;
-      const sr = this.ctx?.sampleRate || 44100;
-      const nyq = sr / 2;
-      const origBin = (u: number) => (511 * 0.09 * u + 0.91 * Math.pow(512, u)) * (n / 512);
-      const uEndKey = `${n}:${sr}`;
-      let uEnd = this.cachedUEnd;
-      if (this.cachedUEndKey !== uEndKey) {
-        const maxBin = (16000 / nyq) * n;
-        let uLow = 0;
-        let uHigh = 1;
-        for (let k = 0; k < 40; k += 1) {
-          const mid = (uLow + uHigh) / 2;
-          if (origBin(mid) < maxBin) uLow = mid;
-          else uHigh = mid;
+      if (this.analyser && this.freqBuf) {
+        this.analyser.getByteFrequencyData(this.freqBuf);
+        for (let b = 0; b < this.freqBuf.length; b += 1) {
+          if (this.freqBuf[b] > freqPeak) freqPeak = this.freqBuf[b];
         }
-        uEnd = (uLow + uHigh) / 2;
-        this.cachedUEnd = uEnd;
-        this.cachedUEndKey = uEndKey;
       }
 
-      if (freqPeak > 0 || !this.timeBuf) {
+      if (this.analyser && this.freqBuf && freqPeak > 0) {
+        this.localSignalFrames += 1;
+        if (this.localSignalFrames >= 15 && !this.localSignalConfirmed) {
+          this.localSignalConfirmed = true;
+          this.closeVisStream();
+        }
+        const n = this.freqBuf.length;
+        const sr = this.ctx?.sampleRate || 44100;
+        const nyq = sr / 2;
+        const origBin = (u: number) => (511 * 0.09 * u + 0.91 * Math.pow(512, u)) * (n / 512);
+        const uEndKey = `${n}:${sr}`;
+        let uEnd = this.cachedUEnd;
+        if (this.cachedUEndKey !== uEndKey) {
+          const maxBin = (16000 / nyq) * n;
+          let uLow = 0;
+          let uHigh = 1;
+          for (let k = 0; k < 40; k += 1) {
+            const mid = (uLow + uHigh) / 2;
+            if (origBin(mid) < maxBin) uLow = mid;
+            else uHigh = mid;
+          }
+          uEnd = (uLow + uHigh) / 2;
+          this.cachedUEnd = uEnd;
+          this.cachedUEndKey = uEndKey;
+        }
         for (let i = 0; i < this.BARS; i += 1) {
           let mx = 0;
           for (let k = 0; k < this.SAMPLES_PER_BAR; k += 1) {
@@ -566,33 +709,72 @@ class RadioAudioEngine {
           this.saTargets[i] = Math.min(15, Math.round((mx / 255) * 15));
         }
       } else {
-        this.analyser.getByteTimeDomainData(this.timeBuf);
-        const N = Math.min(256, this.timeBuf.length);
-        let sqSum = 0;
-        for (let k = 0; k < N; k += 1) {
-          const s = (this.timeBuf[k] - 128) / 128;
-          sqSum += s * s;
-        }
-        const timeRms = Math.sqrt(sqSum / N);
-        if (timeRms <= 0.0015) {
-          this.saTargets.fill(0);
-        } else {
-          for (let i = 0; i < this.BARS; i += 1) {
-            const j = i * this.SAMPLES_PER_BAR + this.SAMPLES_PER_BAR / 2;
-            const u = (uEnd * j) / (this.SAMPLES - 1);
-            const fc = (origBin(u) / n) * nyq;
-            const omega = (2 * Math.PI * fc) / sr;
-            const coeff = 2 * Math.cos(omega);
-            let q1 = 0;
-            let q2 = 0;
-            for (let k = 0; k < N; k += 1) {
-              const x = (this.timeBuf[k] - 128) / 128;
-              const q0 = coeff * q1 - q2 + x;
-              q2 = q1;
-              q1 = q0;
+        let usedLocalTime = false;
+        if (this.analyser && this.timeBuf) {
+          this.analyser.getByteTimeDomainData(this.timeBuf);
+          const N = Math.min(256, this.timeBuf.length);
+          let sqSum = 0;
+          for (let k = 0; k < N; k += 1) {
+            const s = (this.timeBuf[k] - 128) / 128;
+            sqSum += s * s;
+          }
+          const timeRms = Math.sqrt(sqSum / N);
+          if (timeRms > 0.0015) {
+            usedLocalTime = true;
+            this.localSignalFrames += 1;
+            if (this.localSignalFrames >= 15 && !this.localSignalConfirmed) {
+              this.localSignalConfirmed = true;
+              this.closeVisStream();
             }
-            const mag = Math.sqrt(Math.max(0, q1 * q1 + q2 * q2 - q1 * q2 * coeff)) / (N * 0.25);
-            this.saTargets[i] = Math.min(15, Math.max(0, Math.pow(Math.min(1, mag * 2.2), 0.9) * 15));
+            const n = this.freqBuf?.length || 512;
+            const sr = this.ctx?.sampleRate || 44100;
+            const nyq = sr / 2;
+            const origBin = (u: number) => (511 * 0.09 * u + 0.91 * Math.pow(512, u)) * (n / 512);
+            const uEndKey = `${n}:${sr}`;
+            let uEnd = this.cachedUEnd;
+            if (this.cachedUEndKey !== uEndKey) {
+              const maxBin = (16000 / nyq) * n;
+              let uLow = 0;
+              let uHigh = 1;
+              for (let k = 0; k < 40; k += 1) {
+                const mid = (uLow + uHigh) / 2;
+                if (origBin(mid) < maxBin) uLow = mid;
+                else uHigh = mid;
+              }
+              uEnd = (uLow + uHigh) / 2;
+              this.cachedUEnd = uEnd;
+              this.cachedUEndKey = uEndKey;
+            }
+            for (let i = 0; i < this.BARS; i += 1) {
+              const j = i * this.SAMPLES_PER_BAR + this.SAMPLES_PER_BAR / 2;
+              const u = (uEnd * j) / (this.SAMPLES - 1);
+              const fc = (origBin(u) / n) * nyq;
+              const omega = (2 * Math.PI * fc) / sr;
+              const coeff = 2 * Math.cos(omega);
+              let q1 = 0;
+              let q2 = 0;
+              for (let k = 0; k < N; k += 1) {
+                const x = (this.timeBuf[k] - 128) / 128;
+                const q0 = coeff * q1 - q2 + x;
+                q2 = q1;
+                q1 = q0;
+              }
+              const mag = Math.sqrt(Math.max(0, q1 * q1 + q2 * q2 - q1 * q2 * coeff)) / (N * 0.25);
+              this.saTargets[i] = Math.min(15, Math.max(0, Math.pow(Math.min(1, mag * 2.2), 0.9) * 15));
+            }
+          }
+        }
+
+        if (!usedLocalTime) {
+          this.localSignalFrames = 0;
+          const remote = this.getAlignedRemoteFrame();
+          if (remote && remote.b.length >= this.BARS) {
+            for (let i = 0; i < this.BARS; i += 1) {
+              const v = Number(remote.b[i]);
+              this.saTargets[i] = Number.isFinite(v) ? Math.min(15, Math.max(0, v)) : 0;
+            }
+          } else {
+            this.saTargets.fill(0);
           }
         }
       }
@@ -631,9 +813,9 @@ class RadioAudioEngine {
     c.height = H;
     const bctx = c.getContext('2d');
     if (bctx) {
-      bctx.fillStyle = '#050608';
+      bctx.fillStyle = '#050914';
       bctx.fillRect(0, 0, W, H);
-      bctx.fillStyle = 'rgba(255,255,255,0.04)';
+      bctx.fillStyle = 'rgba(212, 180, 117, 0.08)';
       for (let y = 1; y < H; y += 2) {
         for (let x = 0; x < W; x += 2) {
           bctx.fillRect(x, y, 1, 1);
@@ -644,7 +826,7 @@ class RadioAudioEngine {
     return c;
   }
 
-  renderVisFrame(ctx: CanvasRenderingContext2D, mode: VisMode, theme: ThemeId) {
+  renderVisFrame(ctx: CanvasRenderingContext2D, mode: VisMode) {
     const W = 76;
     const H = 16;
     const now = performance.now();
@@ -653,46 +835,78 @@ class RadioAudioEngine {
     if (bg) {
       ctx.drawImage(bg, 0, 0);
     } else {
-      ctx.fillStyle = '#050608';
+      ctx.fillStyle = '#050914';
       ctx.fillRect(0, 0, W, H);
     }
 
     if (mode === 'off') return;
 
-    const palette =
-      theme === 'amber'
-        ? { low: '#f59e0b', mid: '#fbbf24', high: '#ef4444', peak: '#fef3c7', osc: '#fbbf24' }
-        : theme === 'cobalt'
-          ? { low: '#0ea5e9', mid: '#38bdf8', high: '#e0f2fe', peak: '#ffffff', osc: '#7dd3fc' }
-          : { low: '#16c97f', mid: '#eab308', high: '#ef4444', peak: '#f4f4f6', osc: '#23d18b' };
+    const palette = {
+      low: '#2ee6b8',
+      mid: '#d4b475',
+      high: '#ff9f2e',
+      peak: '#fff4d6',
+      osc: '#2ee6b8',
+    };
 
     if (mode === 'osc') {
-      if (!this.analyser || !this.isStreamActive() || !this.timeBuf) {
-        ctx.fillStyle = palette.osc;
+      if (!this.isStreamActive()) {
+        ctx.fillStyle = 'rgba(46, 230, 184, 0.55)';
         ctx.fillRect(0, 8, W, 1);
         return;
       }
-      this.analyser.getByteTimeDomainData(this.timeBuf);
-      let trigger = 0;
-      const searchLimit = Math.min(this.timeBuf.length - W * 4, 512);
-      for (let i = 1; i < searchLimit; i += 1) {
-        if (this.timeBuf[i - 1] < 128 && this.timeBuf[i] >= 128) {
-          trigger = i;
-          break;
+      let hasLocalWave = false;
+      if (this.analyser && this.timeBuf) {
+        this.analyser.getByteTimeDomainData(this.timeBuf);
+        for (let i = 0; i < Math.min(256, this.timeBuf.length); i += 1) {
+          if (Math.abs(this.timeBuf[i] - 128) > 1) {
+            hasLocalWave = true;
+            break;
+          }
         }
       }
-      ctx.fillStyle = palette.osc;
-      const span = Math.min(this.timeBuf.length - trigger, W * 4);
-      const step = span / W;
-      let prevY = 8;
-      for (let x = 0; x < W; x += 1) {
-        const sample = this.timeBuf[trigger + Math.floor(x * step)] ?? 128;
-        const y = Math.max(1, Math.min(H - 2, Math.round(((sample - 128) / 128) * 6 + 8)));
-        const top = Math.min(prevY, y);
-        const h = Math.max(1, Math.abs(y - prevY) + 1);
-        ctx.fillRect(x, top, 1, h);
-        prevY = y;
+
+      if (hasLocalWave && this.timeBuf) {
+        let trigger = 0;
+        const searchLimit = Math.min(this.timeBuf.length - W * 4, 512);
+        for (let i = 1; i < searchLimit; i += 1) {
+          if (this.timeBuf[i - 1] < 128 && this.timeBuf[i] >= 128) {
+            trigger = i;
+            break;
+          }
+        }
+        ctx.fillStyle = palette.osc;
+        const span = Math.min(this.timeBuf.length - trigger, W * 4);
+        const step = span / W;
+        let prevY = 8;
+        for (let x = 0; x < W; x += 1) {
+          const sample = this.timeBuf[trigger + Math.floor(x * step)] ?? 128;
+          const y = Math.max(1, Math.min(H - 2, Math.round(((sample - 128) / 128) * 6 + 8)));
+          const top = Math.min(prevY, y);
+          const h = Math.max(1, Math.abs(y - prevY) + 1);
+          ctx.fillRect(x, top, 1, h);
+          prevY = y;
+        }
+        return;
       }
+
+      const remote = this.getAlignedRemoteFrame();
+      if (remote && remote.w.length >= W) {
+        ctx.fillStyle = palette.osc;
+        let prevY = 8;
+        for (let x = 0; x < W; x += 1) {
+          const sample = remote.w[x] ?? 0;
+          const y = Math.max(1, Math.min(H - 2, Math.round((sample / 127) * 6 + 8)));
+          const top = Math.min(prevY, y);
+          const h = Math.max(1, Math.abs(y - prevY) + 1);
+          ctx.fillRect(x, top, 1, h);
+          prevY = y;
+        }
+        return;
+      }
+
+      ctx.fillStyle = 'rgba(46, 230, 184, 0.55)';
+      ctx.fillRect(0, 8, W, 1);
       return;
     }
 
@@ -711,10 +925,15 @@ class RadioAudioEngine {
       const peak = this.saPeaks[i];
       const h = Math.round(val);
 
-      for (let row = 0; row < h; row += 1) {
-        const y = H - 1 - row;
-        ctx.fillStyle = row >= 12 ? palette.high : row >= 7 ? palette.mid : palette.low;
-        ctx.fillRect(x, y, this.VIS_BAR_W, 1);
+      if (h === 0) {
+        ctx.fillStyle = 'rgba(46, 230, 184, 0.28)';
+        ctx.fillRect(x, H - 1, this.VIS_BAR_W, 1);
+      } else {
+        for (let row = 0; row < h; row += 1) {
+          const y = H - 1 - row;
+          ctx.fillStyle = row >= 12 ? palette.high : row >= 7 ? palette.mid : palette.low;
+          ctx.fillRect(x, y, this.VIS_BAR_W, 1);
+        }
       }
 
       if (peak > 0.5) {

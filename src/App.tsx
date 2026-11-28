@@ -25,7 +25,6 @@ import type {
   PlaybackStatus,
   SortMode,
   Station,
-  ThemeId,
 } from './types';
 import { pipController } from './utils/pipManager';
 import { autoEqPreset, classifyStationKind, DEFAULT_EQ, EQ_PRESETS, normalizeLegacyFavorites, sortStationsList, uk } from './utils/station';
@@ -40,7 +39,6 @@ const DEFAULT_PREFS: AudioUiPrefs = {
   balance: 0,
   muted: false,
   eq: DEFAULT_EQ,
-  theme: 'classic',
   visMode: 'spectrum',
   visFall: 90,
   syncEnabled: true,
@@ -212,7 +210,7 @@ export default function App() {
     }, 3200);
   }, []);
 
-  // Subscribe to AudioEngine playback status & elapsed counter (pauses UI ticks when hidden)
+  // Subscribe to AudioEngine playback status & elapsed counter
   useEffect(() => {
     const unsub = audioEngine.subscribe(() => {
       setStatus(audioEngine.getStatus());
@@ -427,7 +425,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 拉取本地目录状态：启动拉一次，仅在正在梳理期间轮询，避免空闲时每3秒触发全树重渲染
   const fetchDirectoryStatus = useCallback(async () => {
     try {
       const r = await fetch('/api/directory');
@@ -781,7 +778,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `winamp-radio-favorites-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `universe-radio-favorites-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('收藏列表已导出为 JSON');
@@ -802,7 +799,6 @@ export default function App() {
     status,
     title: displayTitle,
     sub: [displaySub, currentStation?.name].filter(Boolean).join(' · '),
-    theme: prefs.theme,
     visMode: prefs.visMode,
   });
   pipSnapshotRef.current = {
@@ -812,7 +808,6 @@ export default function App() {
       status === 'PLAYING'
         ? [alignedArtist, currentStation?.name].filter(Boolean).join(' · ') || '正在播放'
         : serverNote || '待机中',
-    theme: prefs.theme,
     visMode: prefs.visMode,
   };
 
@@ -845,32 +840,29 @@ export default function App() {
   const currentIsFav = currentStation ? favKeys.has(uk(currentStation)) : false;
 
   return (
-    <div
-      data-theme={prefs.theme === 'classic' ? undefined : prefs.theme}
-      className="min-h-screen xl:h-screen w-full flex flex-col bg-[var(--wa-bg-canvas)] text-[var(--wa-text-primary)] overflow-x-hidden overflow-y-auto xl:overflow-hidden"
-    >
-      {/* Top Bar (natively draggable with macOS traffic-light clearance in Electron) */}
+    <div className="min-h-screen xl:h-screen w-full flex flex-col cr-cosmic-bg text-[var(--cr-text-primary)] overflow-x-hidden overflow-y-auto xl:overflow-hidden">
+      {/* Top Bar */}
       <header
-        className={`wa-titlebar-grad h-11 pr-3.5 flex items-center justify-between gap-4 border-b border-[var(--wa-bevel-dark)] shrink-0 ${
-          isMacDesktop ? 'pl-[78px] wa-drag-region' : 'pl-3.5'
+        className={`h-13 pr-4 flex items-center justify-between gap-6 border-b border-[var(--cr-brass-border)] bg-[#080e1e]/90 backdrop-blur-md shrink-0 ${
+          isMacDesktop ? 'pl-[78px] wa-drag-region' : 'pl-4'
         }`}
       >
-        <div className="flex items-center gap-2 whitespace-nowrap shrink-0">
+        <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
           <img
             src="/favicon.png"
             alt="宇宙电台旗舰店"
-            className="w-5 h-5 rounded-[4px] shrink-0 object-cover"
+            className="w-6 h-6 rounded-md shrink-0 object-cover border border-[var(--cr-brass-border-hi)]"
           />
-          <span className="text-[13px] font-semibold tracking-wide text-[var(--wa-text-primary)]">
+          <span className="font-display text-[15px] font-semibold tracking-wide text-[var(--cr-text-primary)]">
             宇宙电台旗舰店
           </span>
-          <span className="font-mono-tabular text-[10px] px-1 py-0.2 bg-black/35 border border-white/10 text-[var(--wa-accent)]">
-            v2.5
+          <span className="font-mono-tabular text-[11px] text-[var(--cr-brass)]">
+            3.0
           </span>
         </div>
 
-        <div className="hidden xl:flex items-center gap-2 flex-1 max-w-[440px] wa-no-drag">
-          <div className="flex-1 flex items-center wa-bevel-in bg-[var(--wa-bg-recess)] px-2.5 h-7">
+        <div className="hidden xl:flex items-center gap-3 flex-1 max-w-[460px] wa-no-drag">
+          <div className="flex-1 flex items-center cr-glass-well rounded-xl px-3 h-8 focus-within:border-[var(--cr-brass-border-hi)] transition-colors">
             <input
               type="text"
               value={searchQuery}
@@ -879,50 +871,42 @@ export default function App() {
                 if (e.key === 'Enter') submitSearch();
               }}
               placeholder="搜全球电台名（支持中文 / English，回车检索）"
-              className="w-full bg-transparent text-[12px] text-[var(--wa-lcd-text)] placeholder-[#5a5a66] outline-none"
+              className="w-full bg-transparent text-[12px] text-[var(--cr-text-primary)] placeholder-[var(--cr-text-muted)] outline-none"
             />
             <button
               type="button"
               onClick={submitSearch}
               title="搜索电台"
-              className="text-[var(--wa-text-secondary)] hover:text-[var(--wa-accent)] pl-2 shrink-0"
+              className="text-[var(--cr-text-secondary)] hover:text-[var(--cr-amber-bright)] pl-2 shrink-0 transition-colors"
             >
               <Search className="w-3.5 h-3.5" />
             </button>
           </div>
           {toastMsg && (
-            <span className="text-[11px] text-[var(--wa-accent)] font-medium whitespace-nowrap">
+            <span className="text-[11px] text-[var(--cr-teal)] font-medium whitespace-nowrap">
               {toastMsg}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0 wa-no-drag">
+        <div className="flex items-center gap-2 shrink-0 wa-no-drag">
           {toastMsg && (
-            <span className="xl:hidden text-[11px] text-[var(--wa-accent)] font-medium mr-1 truncate max-w-[140px]">
+            <span className="xl:hidden text-[11px] text-[var(--cr-teal)] font-medium mr-1 truncate max-w-[140px]">
               {toastMsg}
             </span>
           )}
-          <select
-            value={prefs.theme}
-            onChange={(e) => setPrefs((p) => ({ ...p, theme: e.target.value as ThemeId }))}
-            aria-label="选择经典皮肤配色"
-            className="wa-btn-surface h-7 px-2 text-[11px] text-[var(--wa-text-primary)] bg-[var(--wa-bg-panel)] outline-none cursor-pointer"
-          >
-            <option value="classic" className="bg-[#1b1b1f]">经典绿</option>
-            <option value="amber" className="bg-[#1b1b1f]">琥珀金</option>
-            <option value="cobalt" className="bg-[#1b1b1f]">深海蓝</option>
-          </select>
 
           <button
             type="button"
             onClick={() => setMiniOpen((v) => !v)}
             title="应用内迷你曲目挂件"
-            className={`wa-btn-surface h-7 px-2 flex items-center gap-1 text-[11px] whitespace-nowrap ${
-              miniOpen ? 'text-[var(--wa-accent)]' : 'text-[var(--wa-text-primary)]'
+            className={`cr-hw-btn rounded-lg h-8 px-2.5 flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap ${
+              miniOpen
+                ? 'text-[var(--cr-amber-bright)] border-[var(--cr-brass-border-hi)]'
+                : 'text-[var(--cr-text-primary)]'
             }`}
           >
-            <Layers className="w-3 h-3" />
+            <Layers className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">迷你挂件</span>
           </button>
 
@@ -930,20 +914,24 @@ export default function App() {
             type="button"
             onClick={handleOpenPip}
             title="置顶画中画浮窗"
-            className={`wa-btn-surface h-7 px-2 flex items-center gap-1 text-[11px] whitespace-nowrap ${
-              pipActive ? 'text-[var(--wa-accent)]' : 'text-[var(--wa-text-primary)]'
+            className={`cr-hw-btn rounded-lg h-8 px-2.5 flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap ${
+              pipActive
+                ? 'text-[var(--cr-teal)] border-[rgba(46,230,184,0.4)]'
+                : 'text-[var(--cr-text-primary)]'
             }`}
           >
-            <PictureInPicture2 className="w-3 h-3" />
+            <PictureInPicture2 className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">画中画浮窗</span>
           </button>
 
           <button
             type="button"
             onClick={() => setPrefs((p) => ({ ...p, compactMode: !p.compactMode }))}
-            title={prefs.compactMode ? '展开右侧歌词舞台与电台目录' : '收起右半区（纯 Winamp 模式）'}
-            className={`wa-btn-surface h-7 px-2 flex items-center gap-1 text-[11px] whitespace-nowrap ${
-              !prefs.compactMode ? 'text-[var(--wa-accent)]' : 'text-[var(--wa-text-primary)]'
+            title={prefs.compactMode ? '展开歌词舞台与电台目录' : '收起右半区（专注收音机模式）'}
+            className={`cr-hw-btn rounded-lg h-8 px-2.5 flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap ${
+              !prefs.compactMode
+                ? 'text-[var(--cr-amber-bright)] border-[var(--cr-brass-border-hi)]'
+                : 'text-[var(--cr-text-primary)]'
             }`}
           >
             {prefs.compactMode ? (
@@ -951,17 +939,17 @@ export default function App() {
             ) : (
               <PanelRightClose className="w-3.5 h-3.5" />
             )}
-            <span className="hidden sm:inline">{prefs.compactMode ? '展开舞台' : '纯 Winamp'}</span>
+            <span className="hidden sm:inline">{prefs.compactMode ? '展开舞台' : '专注模式'}</span>
           </button>
         </div>
       </header>
 
       <main
-        className={`xl:flex-1 xl:min-h-0 flex flex-col xl:flex-row gap-2.5 p-2.5 ${
+        className={`xl:flex-1 xl:min-h-0 flex flex-col xl:flex-row gap-3 p-3 ${
           prefs.compactMode ? 'justify-center' : ''
         }`}
       >
-        <div className="wa-dot-grid p-1.5 wa-bevel-in bg-[var(--wa-bg-recess)] flex justify-center xl:overflow-y-auto wa-scroll shrink-0">
+        <div className="flex justify-center xl:overflow-y-auto wa-scroll shrink-0">
           <WinampPlayer
             status={status}
             currentStation={currentStation}
@@ -973,7 +961,6 @@ export default function App() {
             balance={prefs.balance}
             muted={prefs.muted}
             eq={prefs.eq}
-            theme={prefs.theme}
             visMode={prefs.visMode}
             visFall={prefs.visFall}
             onVisFallChange={(v) => setPrefs((p) => ({ ...p, visFall: v }))}
@@ -1012,7 +999,7 @@ export default function App() {
         </div>
 
         {!prefs.compactMode && (
-          <div className="w-full xl:flex-1 xl:min-w-0 xl:min-h-0 flex flex-col lg:flex-row gap-2.5">
+          <div className="w-full xl:flex-1 xl:min-w-0 xl:min-h-0 flex flex-col lg:flex-row gap-3">
             <CenterStage
               currentStation={currentStation}
               previousStation={previousStation}
@@ -1102,7 +1089,6 @@ export default function App() {
         currentStation={currentStation}
         displayTitle={displayTitle}
         displaySub={displaySub}
-        theme={prefs.theme}
         visMode={prefs.visMode}
         onPrev={() => stepPlaylist(-1)}
         onNext={() => stepPlaylist(1)}

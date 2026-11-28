@@ -1,53 +1,36 @@
 @import "tailwindcss";
 
 :root {
-  --wa-bg-canvas: #0a0a0c;
-  --wa-bg-panel: #1b1b1f;
-  --wa-bg-surface: #26262b;
-  --wa-bg-recess: #08090c;
-  --wa-bevel-light: #5c5c63;
-  --wa-bevel-dark: #07070a;
-  --wa-accent: #23d18b;
-  --wa-accent-dim: #158f5e;
-  --wa-lcd-text: #23d18b;
-  --wa-text-primary: #e4e4e8;
-  --wa-text-secondary: #9a9aa4;
-  --wa-select-bg: #1b3d6e;
-  --wa-header-top: #56565f;
-  --wa-header-mid: #3a3a42;
-  --wa-header-bot: #26262c;
-}
+  /* Cosmic Midnight Navy Canvas (60%) */
+  --cr-bg-canvas: #060b18;
+  --cr-bg-nebula: #0c152d;
 
-[data-theme="amber"] {
-  --wa-bg-canvas: #0b0a08;
-  --wa-bg-panel: #1d1a16;
-  --wa-bg-surface: #29241e;
-  --wa-bg-recess: #0a0806;
-  --wa-bevel-light: #6b5e4e;
-  --wa-bevel-dark: #090705;
-  --wa-accent: #f59e0b;
-  --wa-accent-dim: #a16207;
-  --wa-lcd-text: #fbbf24;
-  --wa-select-bg: #5c3a14;
-  --wa-header-top: #5c5042;
-  --wa-header-mid: #3f362c;
-  --wa-header-bot: #2a241d;
-}
+  /* Gunmetal Slate Chassis & Glass Surfaces (30%) */
+  --cr-bg-chassis: #141c2d;
+  --cr-bg-panel: #1a2438;
+  --cr-bg-elevated: #222e46;
+  --cr-bg-recess: #070c19;
+  --cr-bg-hover: #182238;
+  --cr-bg-selected: #1e2d4b;
 
-[data-theme="cobalt"] {
-  --wa-bg-canvas: #070a10;
-  --wa-bg-panel: #141a24;
-  --wa-bg-surface: #1d2635;
-  --wa-bg-recess: #06080e;
-  --wa-bevel-light: #4b5c78;
-  --wa-bevel-dark: #05070c;
-  --wa-accent: #38bdf8;
-  --wa-accent-dim: #0284c7;
-  --wa-lcd-text: #7dd3fc;
-  --wa-select-bg: #1e4273;
-  --wa-header-top: #3e4e68;
-  --wa-header-mid: #2a364a;
-  --wa-header-bot: #1b2432;
+  /* Brushed Champagne Brass Metallic Borders */
+  --cr-brass: #d4b475;
+  --cr-brass-soft: #b89656;
+  --cr-brass-border: rgba(212, 180, 117, 0.22);
+  --cr-brass-border-hi: rgba(235, 206, 146, 0.42);
+  --cr-hairline: rgba(255, 255, 255, 0.07);
+
+  /* Dual Calibrated Accents (10% — Vacuum-Tube Amber & Aurora Teal) */
+  --cr-amber: #ff9f2e;
+  --cr-amber-bright: #ffc46b;
+  --cr-amber-dim: #9e5d14;
+  --cr-teal: #2ee6b8;
+  --cr-teal-dim: #149677;
+
+  /* Typography */
+  --cr-text-primary: #eef2f8;
+  --cr-text-secondary: #8d9ab3;
+  --cr-text-muted: #5b6782;
 }
 
 * {
@@ -60,10 +43,14 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
-  background-color: var(--wa-bg-canvas);
-  color: var(--wa-text-primary);
-  font-family: 'Plus Jakarta Sans', 'Microsoft YaHei', 'PingFang SC', 'Segoe UI', sans-serif;
+  background-color: var(--cr-bg-canvas);
+  color: var(--cr-text-primary);
+  font-family: 'Plus Jakarta Sans', 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: 'Outfit', 'Plus Jakarta Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 
 .font-mono-tabular {
@@ -79,74 +66,157 @@ body,
   -webkit-app-region: no-drag;
 }
 
-.wa-bevel {
-  border-top: 1px solid var(--wa-bevel-light);
-  border-left: 1px solid var(--wa-bevel-light);
-  border-right: 1px solid var(--wa-bevel-dark);
-  border-bottom: 1px solid var(--wa-bevel-dark);
+/* Deep cosmic midnight canvas with subtle orbital aura */
+.cr-cosmic-bg {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(28, 46, 92, 0.42) 0%, transparent 70%),
+    radial-gradient(circle at 18% 82%, rgba(255, 159, 46, 0.06) 0%, transparent 45%),
+    radial-gradient(circle at 82% 24%, rgba(46, 230, 184, 0.05) 0%, transparent 42%),
+    var(--cr-bg-canvas);
 }
 
-.wa-bevel-in {
-  border-top: 1px solid var(--wa-bevel-dark);
-  border-left: 1px solid var(--wa-bevel-dark);
-  border-right: 1px solid var(--wa-bevel-light);
-  border-bottom: 1px solid var(--wa-bevel-light);
+/* Gunmetal radio chassis with subtle brushed-brass top rim */
+.cr-chassis {
+  background: linear-gradient(180deg, rgba(28, 38, 60, 0.96) 0%, rgba(17, 24, 39, 0.98) 100%);
+  border: 1px solid var(--cr-brass-border);
+  box-shadow:
+    inset 0 1px 0 rgba(235, 206, 146, 0.16),
+    0 12px 32px -12px rgba(2, 6, 16, 0.85);
 }
 
-.wa-titlebar-grad {
-  background: linear-gradient(
-    180deg,
-    var(--wa-header-top) 0%,
-    var(--wa-header-mid) 46%,
-    var(--wa-header-bot) 100%
-  );
+/* Recessed dial / screen glass well */
+.cr-glass-well {
+  background: linear-gradient(180deg, #050914 0%, #080f21 100%);
+  border: 1px solid rgba(212, 180, 117, 0.18);
+  box-shadow:
+    inset 0 2px 10px rgba(0, 0, 0, 0.72),
+    inset 0 0 24px rgba(17, 32, 68, 0.35);
 }
 
-.wa-btn-surface {
-  background: linear-gradient(180deg, var(--wa-header-top), var(--wa-header-bot));
-  border-top: 1px solid var(--wa-bevel-light);
-  border-left: 1px solid var(--wa-bevel-light);
-  border-right: 1px solid var(--wa-bevel-dark);
-  border-bottom: 1px solid var(--wa-bevel-dark);
+/* Tactile gunmetal-and-brass hardware button */
+.cr-hw-btn {
+  background: linear-gradient(180deg, #243048 0%, #172033 100%);
+  border: 1px solid rgba(212, 180, 117, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.45);
+  transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.wa-btn-surface:active {
-  background: linear-gradient(180deg, var(--wa-header-bot), var(--wa-header-mid));
-  border-top-color: var(--wa-bevel-dark);
-  border-left-color: var(--wa-bevel-dark);
-  border-right-color: var(--wa-bevel-light);
-  border-bottom-color: var(--wa-bevel-light);
+.cr-hw-btn:hover:not(:disabled) {
+  border-color: var(--cr-brass-border-hi);
+  background: linear-gradient(180deg, #2b3956 0%, #1c273e 100%);
 }
 
-.wa-dot-grid {
-  background-image: repeating-conic-gradient(rgba(255, 255, 255, 0.025) 0% 25%, transparent 0% 50%);
-  background-size: 4px 4px;
+.cr-hw-btn:active:not(:disabled) {
+  transform: translateY(0.5px);
+  background: linear-gradient(180deg, #141c2d 0%, #1d283f 100%);
 }
 
-/* Custom Winamp-style dark scrollbar */
+.cr-hw-btn-amber {
+  background: linear-gradient(180deg, rgba(255, 159, 46, 0.22) 0%, rgba(173, 98, 16, 0.28) 100%);
+  border: 1px solid rgba(255, 177, 77, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 170, 0.28),
+    0 0 16px -4px rgba(255, 159, 46, 0.35);
+}
+
+.cr-hw-btn-amber:hover:not(:disabled) {
+  border-color: rgba(255, 196, 107, 0.8);
+  background: linear-gradient(180deg, rgba(255, 168, 61, 0.3) 0%, rgba(189, 108, 20, 0.36) 100%);
+}
+
+/* Custom precision champagne-brass sliders */
+.cr-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 999px;
+  background: #080e1d;
+  border: 1px solid rgba(212, 180, 117, 0.18);
+  outline: none;
+  cursor: pointer;
+}
+
+.cr-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #f5dfb0 0%, #d4b475 55%, #9b7a3d 100%);
+  border: 1px solid #090e1a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+}
+
+.cr-slider::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #f5dfb0 0%, #d4b475 55%, #9b7a3d 100%);
+  border: 1px solid #090e1a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+}
+
+/* Vertical console EQ fader */
+.cr-fader {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: #080e1d;
+  border: 1px solid rgba(212, 180, 117, 0.2);
+  outline: none;
+  cursor: pointer;
+}
+
+.cr-fader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 15px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #a78445 0%, #efd59f 50%, #a78445 100%);
+  border: 1px solid #080c17;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  cursor: pointer;
+}
+
+.cr-fader::-moz-range-thumb {
+  width: 10px;
+  height: 15px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #a78445 0%, #efd59f 50%, #a78445 100%);
+  border: 1px solid #080c17;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  cursor: pointer;
+}
+
+/* Custom cosmic dark scrollbar */
 .wa-scroll::-webkit-scrollbar {
-  width: 11px;
-  height: 11px;
+  width: 8px;
+  height: 8px;
 }
 
 .wa-scroll::-webkit-scrollbar-track {
-  background: #121216;
-  border-left: 1px solid #07070a;
+  background: rgba(6, 11, 24, 0.65);
 }
 
 .wa-scroll::-webkit-scrollbar-thumb {
-  background: #42424a;
-  border-top: 1px solid #6a6a75;
-  border-left: 1px solid #6a6a75;
-  border-right: 1px solid #07070a;
-  border-bottom: 1px solid #07070a;
+  background: rgba(141, 154, 179, 0.25);
+  border-radius: 999px;
 }
 
 .wa-scroll::-webkit-scrollbar-thumb:hover {
-  background: #555560;
+  background: rgba(212, 180, 117, 0.45);
 }
 
-/* Marquee animation for long Chinese track titles */
+/* Marquee animation for long track titles */
 @keyframes wa-marquee {
   0%, 15% {
     transform: translateX(0%);
@@ -170,7 +240,7 @@ body,
 }
 
 .wa-vinyl-spin {
-  animation: wa-vinyl-spin 18s linear infinite;
+  animation: wa-vinyl-spin 20s linear infinite;
   will-change: transform;
 }
 
@@ -179,9 +249,23 @@ body,
   will-change: auto;
 }
 
+@keyframes cr-tube-breathe {
+  0%, 100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.cr-tube-active {
+  animation: cr-tube-breathe 3.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wa-marquee-active,
-  .wa-vinyl-spin {
+  .wa-vinyl-spin,
+  .cr-tube-active {
     animation: none;
   }
 }
