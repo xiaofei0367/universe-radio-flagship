@@ -8,6 +8,7 @@ app.setPath('userData', path.join(app.getPath('appData'), '阿蔡复古收音机
 
 // Allow live internet radio streams to play smoothly without Chromium autoplay stalls
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+app.commandLine.appendSwitch('no-sandbox');
 
 // Single-instance lock: double-clicking the app focuses the existing window
 const gotLock = app.requestSingleInstanceLock();
@@ -235,7 +236,7 @@ async function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
+      sandbox: false,
       backgroundThrottling: false, // Keep audio stream & reconnect timers smooth when hidden
     },
   });
@@ -317,7 +318,8 @@ app.on('before-quit', async (event) => {
     if (closeTimer) clearTimeout(closeTimer);
     isCleaningUp = false;
     cleanupDone = true;
-    app.quit();
+    saveWindowState(mainWindow);
+    app.exit(0);
   }
 });
 
