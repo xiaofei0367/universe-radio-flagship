@@ -1,0 +1,28 @@
+appId: com.acai.winamp-radio
+productName: 宇宙电台旗舰店
+copyright: Copyright © 2026 宇宙电台旗舰店
+asar: true
+directories:
+  buildResources: build
+  output: release
+files:
+  - dist/**/*
+  - dist-server/**/*
+  - electron/**/*
+  - build/icon.png
+  - package.json
+  - "!node_modules/**/*"
+mac:
+  category: public.app-category.music
+  icon: build/icon.png
+  darkModeSupport: true
+  target:
+    - target: dir
+      arch:
+        - arm64
+    - target: dmg
+      arch:
+        - arm64
+dmg:
+  title: 宇宙电台旗舰店
+  artifactName: "${productName}-${version}-${arch}.${ext}"

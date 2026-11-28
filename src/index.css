@@ -1,0 +1,187 @@
+@import "tailwindcss";
+
+:root {
+  --wa-bg-canvas: #0a0a0c;
+  --wa-bg-panel: #1b1b1f;
+  --wa-bg-surface: #26262b;
+  --wa-bg-recess: #08090c;
+  --wa-bevel-light: #5c5c63;
+  --wa-bevel-dark: #07070a;
+  --wa-accent: #23d18b;
+  --wa-accent-dim: #158f5e;
+  --wa-lcd-text: #23d18b;
+  --wa-text-primary: #e4e4e8;
+  --wa-text-secondary: #9a9aa4;
+  --wa-select-bg: #1b3d6e;
+  --wa-header-top: #56565f;
+  --wa-header-mid: #3a3a42;
+  --wa-header-bot: #26262c;
+}
+
+[data-theme="amber"] {
+  --wa-bg-canvas: #0b0a08;
+  --wa-bg-panel: #1d1a16;
+  --wa-bg-surface: #29241e;
+  --wa-bg-recess: #0a0806;
+  --wa-bevel-light: #6b5e4e;
+  --wa-bevel-dark: #090705;
+  --wa-accent: #f59e0b;
+  --wa-accent-dim: #a16207;
+  --wa-lcd-text: #fbbf24;
+  --wa-select-bg: #5c3a14;
+  --wa-header-top: #5c5042;
+  --wa-header-mid: #3f362c;
+  --wa-header-bot: #2a241d;
+}
+
+[data-theme="cobalt"] {
+  --wa-bg-canvas: #070a10;
+  --wa-bg-panel: #141a24;
+  --wa-bg-surface: #1d2635;
+  --wa-bg-recess: #06080e;
+  --wa-bevel-light: #4b5c78;
+  --wa-bevel-dark: #05070c;
+  --wa-accent: #38bdf8;
+  --wa-accent-dim: #0284c7;
+  --wa-lcd-text: #7dd3fc;
+  --wa-select-bg: #1e4273;
+  --wa-header-top: #3e4e68;
+  --wa-header-mid: #2a364a;
+  --wa-header-bot: #1b2432;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--wa-bg-canvas);
+  color: var(--wa-text-primary);
+  font-family: 'Plus Jakarta Sans', 'Microsoft YaHei', 'PingFang SC', 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-tabular {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.wa-drag-region {
+  -webkit-app-region: drag;
+}
+
+.wa-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.wa-bevel {
+  border-top: 1px solid var(--wa-bevel-light);
+  border-left: 1px solid var(--wa-bevel-light);
+  border-right: 1px solid var(--wa-bevel-dark);
+  border-bottom: 1px solid var(--wa-bevel-dark);
+}
+
+.wa-bevel-in {
+  border-top: 1px solid var(--wa-bevel-dark);
+  border-left: 1px solid var(--wa-bevel-dark);
+  border-right: 1px solid var(--wa-bevel-light);
+  border-bottom: 1px solid var(--wa-bevel-light);
+}
+
+.wa-titlebar-grad {
+  background: linear-gradient(
+    180deg,
+    var(--wa-header-top) 0%,
+    var(--wa-header-mid) 46%,
+    var(--wa-header-bot) 100%
+  );
+}
+
+.wa-btn-surface {
+  background: linear-gradient(180deg, var(--wa-header-top), var(--wa-header-bot));
+  border-top: 1px solid var(--wa-bevel-light);
+  border-left: 1px solid var(--wa-bevel-light);
+  border-right: 1px solid var(--wa-bevel-dark);
+  border-bottom: 1px solid var(--wa-bevel-dark);
+}
+
+.wa-btn-surface:active {
+  background: linear-gradient(180deg, var(--wa-header-bot), var(--wa-header-mid));
+  border-top-color: var(--wa-bevel-dark);
+  border-left-color: var(--wa-bevel-dark);
+  border-right-color: var(--wa-bevel-light);
+  border-bottom-color: var(--wa-bevel-light);
+}
+
+.wa-dot-grid {
+  background-image: repeating-conic-gradient(rgba(255, 255, 255, 0.025) 0% 25%, transparent 0% 50%);
+  background-size: 4px 4px;
+}
+
+/* Custom Winamp-style dark scrollbar */
+.wa-scroll::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+
+.wa-scroll::-webkit-scrollbar-track {
+  background: #121216;
+  border-left: 1px solid #07070a;
+}
+
+.wa-scroll::-webkit-scrollbar-thumb {
+  background: #42424a;
+  border-top: 1px solid #6a6a75;
+  border-left: 1px solid #6a6a75;
+  border-right: 1px solid #07070a;
+  border-bottom: 1px solid #07070a;
+}
+
+.wa-scroll::-webkit-scrollbar-thumb:hover {
+  background: #555560;
+}
+
+/* Marquee animation for long Chinese track titles */
+@keyframes wa-marquee {
+  0%, 15% {
+    transform: translateX(0%);
+  }
+  85%, 100% {
+    transform: translateX(var(--wa-marquee-dist, -40%));
+  }
+}
+
+.wa-marquee-active {
+  animation: wa-marquee 11s linear infinite alternate;
+}
+
+@keyframes wa-vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wa-vinyl-spin {
+  animation: wa-vinyl-spin 18s linear infinite;
+  will-change: transform;
+}
+
+.wa-vinyl-paused {
+  animation-play-state: paused;
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-marquee-active,
+  .wa-vinyl-spin {
+    animation: none;
+  }
+}

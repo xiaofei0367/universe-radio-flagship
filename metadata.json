@@ -1,0 +1,6 @@
+{
+  "name": "阿蔡复古收音机 · Winamp Global Radio",
+  "description": "复刻经典 Winamp 2.9 的全球网络广播电台工作站，支持独立 Mac 桌面应用、10段均衡器、60fps 经典19柱频谱、同步歌词与断流自愈。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
